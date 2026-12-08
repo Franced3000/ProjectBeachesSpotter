@@ -6,7 +6,7 @@ Frontend React con mappa Leaflet, costruito con [Vite](https://vite.dev/).
 
 | Comando           | Cosa fa                                                     |
 |-------------------|-------------------------------------------------------------|
-| `npm run dev`     | avvia il server di sviluppo su http://localhost:3000        |
+| `npm run dev`     | avvia il server di sviluppo su http://localhost:5173        |
 | `npm run build`   | crea la build di produzione nella cartella `dist/`          |
 | `npm run preview` | serve in locale la build di produzione, per provarla        |
 | `npm test`        | esegue i test con Vitest                                    |

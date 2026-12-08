@@ -8,7 +8,8 @@ const backendUrl = process.env.BACKEND_URL || 'http://localhost:3001';
 export default defineConfig({
   plugins: [react()],
   server: {
-    port: 3000,
+    port: 5173,
+    strictPort: true,
     proxy: {
       // Le chiamate a /api/... vengono inoltrate al backend togliendo il prefisso:
       // /api/ -> http://localhost:3001/

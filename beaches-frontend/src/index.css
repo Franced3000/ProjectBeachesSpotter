@@ -117,3 +117,38 @@ button:hover {
   transform: scale(0.8); /* Riduci le dimensioni dell'input */
 }
 /* index.css */
+/* Meteo e messaggi */
+.meteo p {
+  margin: 4px 0;
+}
+
+.meteo-info {
+  color: #666;
+  font-size: 0.85rem;
+}
+
+.meteo-avviso {
+  background: #fff4e5;
+  border-left: 4px solid #f0a020;
+  padding: 6px 8px;
+  font-size: 0.85rem;
+}
+
+.meteo-errore {
+  color: #b00020;
+  font-size: 0.9rem;
+}
+
+.banner-errore {
+  background: #fdecea;
+  color: #b00020;
+  border-radius: 5px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  text-align: center;
+}
+
+button:disabled {
+  background-color: #8aaed6;
+  cursor: wait;
+}

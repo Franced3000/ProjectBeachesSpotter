@@ -1,16 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import axios from 'axios';
 import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-import "./index.css"
-
-// Indirizzo base del backend. In sviluppo "/api" viene inoltrato dal proxy di Vite
-// a http://localhost:3001 (vedi vite.config.js); si può cambiare con VITE_API_URL.
-const API_URL = import.meta.env.VITE_API_URL || '/api';
+import { elencoSpiagge, meteoSpiaggia, aggiungiSpiaggia, messaggioErrore } from './api';
+import './index.css';
 
 // Fix marker icon issue with Leaflet
 delete L.Icon.Default.prototype._getIconUrl;
@@ -19,6 +15,63 @@ L.Icon.Default.mergeOptions({
   iconUrl: markerIcon,
   shadowUrl: markerShadow,
 });
+
+const CHIAVE_PASSWORD = 'beachSpotter.password';
+
+const formattaGradi = (t) => (typeof t === 'number' ? `${t.toFixed(1)} °C` : 'n.d.');
+const formattaOra = (iso) =>
+  iso ? new Date(iso).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '';
+
+// Meteo di una spiaggia. Il componente viene montato solo quando il popup è aperto,
+// quindi il meteo si chiede solo per le spiagge che l'utente guarda davvero.
+export function MeteoSpiaggia({ id }) {
+  const [stato, setStato] = useState({ caricamento: true });
+
+  useEffect(() => {
+    let attivo = true;
+    meteoSpiaggia(id)
+      .then((dati) => attivo && setStato({ dati }))
+      .catch((errore) => attivo && setStato({ errore: messaggioErrore(errore) }));
+    return () => {
+      attivo = false;
+    };
+  }, [id]);
+
+  if (stato.caricamento) return <p className="meteo-info">Caricamento meteo…</p>;
+  if (stato.errore) return <p className="meteo-errore">{stato.errore}</p>;
+
+  const { meteo, aggiornatoIl, avviso } = stato.dati;
+  const vento = meteo.vento;
+  return (
+    <div className="meteo">
+      {avviso && (
+        <p className="meteo-avviso">
+          {avviso} Mostro i dati delle {formattaOra(aggiornatoIl)}.
+        </p>
+      )}
+      <p>
+        <strong>Meteo:</strong> {meteo.descrizione || 'n.d.'}
+      </p>
+      <p>
+        <strong>Temperatura:</strong> {formattaGradi(meteo.temperatura)}
+        {typeof meteo.percepita === 'number' && ` (percepita ${formattaGradi(meteo.percepita)})`}
+      </p>
+      {vento && (
+        <p>
+          <strong>Vento:</strong> {vento.velocitaKmh} km/h{vento.direzione && ` da ${vento.direzione}`} –{' '}
+          {vento.descrizione} (Beaufort {vento.beaufort})
+          {typeof vento.raffiche === 'number' && `, raffiche fino a ${vento.raffiche} km/h`}
+        </p>
+      )}
+      {typeof meteo.umidita === 'number' && (
+        <p>
+          <strong>Umidità:</strong> {meteo.umidita}%
+        </p>
+      )}
+      {!avviso && <p className="meteo-info">Aggiornato alle {formattaOra(aggiornatoIl)}</p>}
+    </div>
+  );
+}
 
 function AddMarker({ onAdd }) {
   const [position, setPosition] = useState(null);
@@ -30,104 +83,116 @@ function AddMarker({ onAdd }) {
     },
   });
 
-  return position === null ? null : (
+  if (position === null) return null;
+  return (
     <Marker position={[position.latitude, position.longitude]}>
       <Popup>
-        <AddBeachForm onAdd={onAdd} position={position} />
+        <AddBeachForm
+          position={position}
+          onAdd={async (dati, password) => {
+            await onAdd(dati, password);
+            setPosition(null); // spiaggia salvata: il marker temporaneo sparisce
+          }}
+        />
       </Popup>
     </Marker>
   );
 }
+
 function AddBeachForm({ onAdd, position }) {
   const [name, setName] = useState('');
   const [location, setLocation] = useState('');
-  const [bandieraBlu, setBandieraBlu] = useState(false); // Aggiunta dello stato per la bandiera blu
+  const [bandieraBlu, setBandieraBlu] = useState(false);
+  const [password, setPassword] = useState(() => sessionStorage.getItem(CHIAVE_PASSWORD) || '');
+  const [errore, setErrore] = useState('');
+  const [invio, setInvio] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!name || !location) return;
-    await onAdd({ ...position, name, location, bandiera_blu: bandieraBlu }); // Aggiunta di bandiera_blu nell'oggetto inviato alla funzione onAdd
-    setName('');
-    setLocation('');
-    setBandieraBlu(false); // Ripristino dello stato della bandiera blu dopo l'invio del modulo
+    if (!name.trim() || !location.trim()) {
+      setErrore('Inserisci il nome della spiaggia e la località.');
+      return;
+    }
+    setErrore('');
+    setInvio(true);
+    try {
+      await onAdd({ ...position, name, location, bandiera_blu: bandieraBlu }, password);
+      sessionStorage.setItem(CHIAVE_PASSWORD, password); // ricordata solo fino alla chiusura della scheda
+    } catch (err) {
+      if (err.response && err.response.status === 401) sessionStorage.removeItem(CHIAVE_PASSWORD);
+      setErrore(messaggioErrore(err));
+      setInvio(false);
+    }
   };
 
   return (
     <form onSubmit={handleSubmit}>
       <label>
         Nome della Spiaggia:
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
+        <input type="text" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label>
         Località:
-        <input
-          type="text"
-          value={location}
-          onChange={(e) => setLocation(e.target.value)}
-        />
+        <input type="text" maxLength={100} value={location} onChange={(e) => setLocation(e.target.value)} />
       </label>
-      <label id='bandiera_blu'>
+      <label id="bandiera_blu">
         Bandiera Blu
+        <input type="checkbox" checked={bandieraBlu} onChange={(e) => setBandieraBlu(e.target.checked)} />
+      </label>
+      <label>
+        Password:
         <input
-          type="checkbox"
-          checked={bandieraBlu}
-          onChange={(e) => setBandieraBlu(e.target.checked)}
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
         />
       </label>
-      <button type="submit">Aggiungi Spiaggia</button>
+      {errore && <p className="meteo-errore">{errore}</p>}
+      <button type="submit" disabled={invio}>
+        {invio ? 'Salvataggio…' : 'Aggiungi Spiaggia'}
+      </button>
     </form>
   );
 }
 
-
 function App() {
   const [beaches, setBeaches] = useState([]);
+  const [erroreElenco, setErroreElenco] = useState('');
 
+  // Elenco caricato una sola volta all'avvio: nessuna richiesta quando si sposta o si zooma la mappa.
   useEffect(() => {
-    async function fetchBeaches() {
-      try {
-        const response = await axios.get(`${API_URL}/`);
-        console.log('Fetched beaches:', response.data); // Log dei dati ricevuti
-        setBeaches(response.data);
-      } catch (error) {
-        console.error('Error fetching beaches:', error);
-      }
-    }
-    fetchBeaches();
+    let attivo = true;
+    elencoSpiagge()
+      .then((dati) => attivo && setBeaches(Array.isArray(dati) ? dati : []))
+      .catch((errore) => attivo && setErroreElenco(messaggioErrore(errore)));
+    return () => {
+      attivo = false;
+    };
   }, []);
 
-  const handleAddBeach = async (beach) => {
-    try {
-      const response = await axios.post(`${API_URL}/`, beach);
-      console.log('Added beach:', response.data); // Log dei dati aggiunti
-      setBeaches([...beaches, response.data]);
-    } catch (error) {
-      console.error('Error adding beach:', error);
-    }
+  const handleAddBeach = async (beach, password) => {
+    const nuova = await aggiungiSpiaggia(beach, password);
+    setBeaches((attuali) => [...attuali, nuova]);
   };
 
   return (
     <div>
       <h1>BEACH SPOTTER</h1>
-      <MapContainer center={[37.6, 13.6]} zoom={8} style={{ height: "600px", width: "100%" }}>
+      {erroreElenco && <p className="banner-errore">{erroreElenco}</p>}
+      <MapContainer center={[37.6, 13.6]} zoom={8} style={{ height: '600px', width: '100%' }}>
         <TileLayer
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           attribution="&copy; OpenStreetMap contributors"
         />
-        {Array.isArray(beaches) && beaches.map(beach => (
+        {beaches.map((beach) => (
           <Marker key={beach._id} position={[beach.latitude, beach.longitude]}>
             <Popup>
               <div>
                 <h2>{beach.name}</h2>
                 <p>Posizione: {beach.location}</p>
                 <p>Bandiera Blu: {beach.bandiera_blu ? 'sì' : 'no'}</p>
-                <p>Meteo: {beach.weather}</p>
-                <p>Temperatura: {beach.temperature ? `${beach.temperature.toFixed(1)}°C` : 'N/A'}</p> {/* Aggiunta la temperatura */}
-                <p>Vento: {beach.windSpeed}</p> {/* Aggiunta la velocità del vento */}
+                <MeteoSpiaggia id={beach._id} />
               </div>
             </Popup>
           </Marker>
