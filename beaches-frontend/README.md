@@ -1,70 +1,37 @@
-# Getting Started with Create React App
+# Beach Spotter – frontend
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Frontend React con mappa Leaflet, costruito con [Vite](https://vite.dev/).
 
-## Available Scripts
+## Comandi
 
-In the project directory, you can run:
+| Comando           | Cosa fa                                                     |
+|-------------------|-------------------------------------------------------------|
+| `npm run dev`     | avvia il server di sviluppo su http://localhost:3000        |
+| `npm run build`   | crea la build di produzione nella cartella `dist/`          |
+| `npm run preview` | serve in locale la build di produzione, per provarla        |
+| `npm test`        | esegue i test con Vitest                                    |
 
-### `npm start`
+Il backend (`node index.js` nella cartella principale) deve essere avviato sulla porta 3001.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+## Collegamento al backend
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+Il frontend chiama il backend all'indirizzo `/api`. In sviluppo il proxy di Vite
+(vedi `vite.config.js`) inoltra `/api/...` a `http://localhost:3001/...`.
 
-### `npm test`
+- Per usare un backend su un'altra porta o macchina durante lo sviluppo:
+  variabile d'ambiente `BACKEND_URL` (es. `BACKEND_URL=http://localhost:4000`).
+- Per la build di produzione, se il backend non è servito sotto `/api` dallo stesso dominio:
+  variabile `VITE_API_URL` (es. in un file `.env.production`: `VITE_API_URL=https://api.esempio.it`).
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+## Nota: versioni WebAssembly di Rollup ed esbuild
 
-### `npm run build`
+In `package.json` la sezione `overrides` sostituisce `rollup` ed `esbuild` (usati da Vite)
+con le loro versioni WebAssembly (`@rollup/wasm-node` ed `esbuild-wasm`).
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+Motivo: su questo PC è attivo **Smart App Control** di Windows 11, che blocca i binari
+nativi non firmati di questi strumenti. Le versioni WebAssembly girano dentro Node e
+funzionano senza disattivare la protezione; in cambio sono un po' più lente.
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+Per lo stesso motivo il progetto usa **Vite 7** e non Vite 8: Vite 8 usa Rolldown, la cui
+versione WebAssembly al momento non gestisce i percorsi di Windows (`C:\...`).
+Quando quel problema sarà risolto si potrà passare a Vite 8 e togliere gli `overrides`.

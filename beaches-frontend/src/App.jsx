@@ -3,14 +3,21 @@ import axios from 'axios';
 import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
+import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
+import markerIcon from 'leaflet/dist/images/marker-icon.png';
+import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import "./index.css"
+
+// Indirizzo base del backend. In sviluppo "/api" viene inoltrato dal proxy di Vite
+// a http://localhost:3001 (vedi vite.config.js); si può cambiare con VITE_API_URL.
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 // Fix marker icon issue with Leaflet
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
-  iconRetinaUrl: require('leaflet/dist/images/marker-icon-2x.png'),
-  iconUrl: require('leaflet/dist/images/marker-icon.png'),
-  shadowUrl: require('leaflet/dist/images/marker-shadow.png'),
+  iconRetinaUrl: markerIcon2x,
+  iconUrl: markerIcon,
+  shadowUrl: markerShadow,
 });
 
 function AddMarker({ onAdd }) {
@@ -83,7 +90,7 @@ function App() {
   useEffect(() => {
     async function fetchBeaches() {
       try {
-        const response = await axios.get('http://localhost:3001/');
+        const response = await axios.get(`${API_URL}/`);
         console.log('Fetched beaches:', response.data); // Log dei dati ricevuti
         setBeaches(response.data);
       } catch (error) {
@@ -95,7 +102,7 @@ function App() {
 
   const handleAddBeach = async (beach) => {
     try {
-      const response = await axios.post('http://localhost:3001/', beach);
+      const response = await axios.post(`${API_URL}/`, beach);
       console.log('Added beach:', response.data); // Log dei dati aggiunti
       setBeaches([...beaches, response.data]);
     } catch (error) {
