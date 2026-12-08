@@ -1,197 +1,505 @@
+/* Beach Spotter – stili
+   Tutti i colori sono variabili qui sotto; il test src/contrasto.test.js verifica che le coppie
+   testo/sfondo rispettino il contrasto WCAG AA (almeno 4,5:1), in modalità chiara e scura. */
 
-/* index.css */
+:root {
+  color-scheme: light dark;
 
-/* Global Styles */
-body, html {
-  margin: 0;
-  padding: 0;
-  font-family: Arial, sans-serif;
-  height: 100%;
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background-color: #f0f0f0;
+  /* Pagina e card – modalità chiara */
+  --pagina-sfondo: #eef2f5;
+  --pagina-testo: #1c1f23;
+  --card-sfondo: #ffffff;
+  --card-testo: #1c1f23;
+  --card-testo-secondario: #4f5862;
+  --riquadro-sfondo: #f0f3f6;
+  --bordo: #cfd6dd;
+  --accento-sfondo: #0b5cad;
+  --accento-testo: #ffffff;
+  --pericolo-sfondo: #b3261e;
+  --pericolo-testo: #ffffff;
+  --errore-testo: #a3221b;
+  --avviso-sfondo: #fff4d6;
+  --avviso-testo: #4a3800;
+  --badge-blu-sfondo: #0b4f9c;
+  --badge-blu-testo: #ffffff;
+  --focus: #0b5cad;
+
+  /* Stati "spiaggia oggi" (uguali nelle due modalità: hanno già testo e sfondo propri) */
+  --stato-ottima-sfondo: #1d7433;
+  --stato-ottima-testo: #ffffff;
+  --stato-attenzione-sfondo: #f2c12e;
+  --stato-attenzione-testo: #2b2100;
+  --stato-sconsigliata-sfondo: #b3261e;
+  --stato-sconsigliata-testo: #ffffff;
+  --stato-sconosciuto-sfondo: #5b6670;
+  --stato-sconosciuto-testo: #ffffff;
 }
 
-h1 {
-  text-align: center;
-  color: #333;
-  margin: 20px 0;
+@media (prefers-color-scheme: dark) {
+  :root {
+    --pagina-sfondo: #121417;
+    --pagina-testo: #eceff1;
+    --card-sfondo: #1f2327;
+    --card-testo: #eceff1;
+    --card-testo-secondario: #b6bec6;
+    --riquadro-sfondo: #2a3036;
+    --bordo: #444d55;
+    --accento-sfondo: #7cb8ff;
+    --accento-testo: #0b1a2b;
+    --pericolo-sfondo: #ff8a80;
+    --pericolo-testo: #2b0a07;
+    --errore-testo: #ff9e96;
+    --avviso-sfondo: #3a2f10;
+    --avviso-testo: #ffe08a;
+    --badge-blu-sfondo: #7cb8ff;
+    --badge-blu-testo: #0b1a2b;
+    --focus: #7cb8ff;
+  }
+}
+
+/* ---------- Base ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  font-size: 1rem;
+  line-height: 1.45;
+  background: var(--pagina-sfondo);
+  color: var(--pagina-testo);
 }
 
 #root {
-  width: 100%;
-  height: 100%;
+  min-height: 100dvh;
 }
 
-/* Map Container */
-.leaflet-container {
-  border-radius: 10px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
-.leaflet-popup-content-wrapper {
-  border-radius: 5px;
+.pagina {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.intestazione h1 {
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 1.5rem;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.banner-errore {
+  margin: 0 16px 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--card-sfondo);
+  color: var(--errore-testo);
+  border: 1px solid var(--bordo);
+  text-align: center;
+}
+
+/* ---------- Mappa ---------- */
+.contenitore-mappa {
+  position: relative;
+  flex: 1;
+  display: flex;
+  padding: 0 16px 16px;
+}
+
+.mappa {
+  flex: 1;
+  min-height: 420px;
+  height: calc(100dvh - 90px);
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+  font: inherit;
+}
+
+/* Testo minimo 14px anche nei controlli di Leaflet (attribuzione). */
+.leaflet-container .leaflet-control-attribution {
+  font-size: 0.875rem;
+  background: var(--card-sfondo);
+  color: var(--card-testo-secondario);
+}
+
+.leaflet-container .leaflet-control-attribution a {
+  color: var(--accento-sfondo);
+}
+
+/* Niente menu "copia/salva" del telefono durante la pressione lunga sulla mappa. */
+.leaflet-map-pane {
+  -webkit-touch-callout: none;
+}
+
+.suggerimento-mappa {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  z-index: 500;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--card-sfondo);
+  color: var(--card-testo);
+  font-size: 0.875rem;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25);
+  pointer-events: none; /* non intercetta clic e doppi clic: arrivano alla mappa */
+  white-space: nowrap;
+}
+
+/* Marker colorati per stato */
+.marker-stato {
+  background: none;
+  border: none;
+}
+
+.marker-stato .goccia {
+  stroke: #1c1f23;
+  stroke-width: 1.5;
+}
+
+.marker-stato .simbolo {
+  font: 700 15px system-ui, sans-serif;
+}
+
+.marker-ottima .goccia { fill: var(--stato-ottima-sfondo); }
+.marker-ottima .simbolo { fill: var(--stato-ottima-testo); }
+.marker-attenzione .goccia { fill: var(--stato-attenzione-sfondo); }
+.marker-attenzione .simbolo { fill: var(--stato-attenzione-testo); }
+.marker-sconsigliata .goccia { fill: var(--stato-sconsigliata-sfondo); }
+.marker-sconsigliata .simbolo { fill: var(--stato-sconsigliata-testo); }
+.marker-sconosciuto .goccia { fill: var(--stato-sconosciuto-sfondo); }
+.marker-sconosciuto .simbolo { fill: var(--stato-sconosciuto-testo); }
+
+/* ---------- Popup come card ---------- */
+.popup-card .leaflet-popup-content-wrapper {
+  padding: 0;
+  border-radius: 14px;
   overflow: hidden;
+  background: var(--card-sfondo);
+  color: var(--card-testo);
 }
 
-.leaflet-popup-content {
-  margin: 10px;
+.popup-card .leaflet-popup-content {
+  margin: 0;
+  width: min(320px, calc(100vw - 48px)) !important;
+  font-size: 0.9375rem; /* 15px */
+  line-height: 1.45;
 }
 
-/* Form Styles */
-form {
+.popup-card .leaflet-popup-tip {
+  background: var(--card-sfondo);
+}
+
+.popup-card .leaflet-popup-close-button {
+  top: 6px !important;
+  right: 6px !important;
+  width: 32px !important;
+  height: 32px !important;
+  font-size: 22px !important;
+  line-height: 30px !important;
+  color: inherit !important;
+}
+
+.card p {
+  margin: 0;
+}
+
+.fascia {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 44px 10px 14px; /* spazio a destra per la X di chiusura */
+  font-size: 0.9375rem;
+}
+
+.fascia-ottima { background: var(--stato-ottima-sfondo); color: var(--stato-ottima-testo); }
+.fascia-attenzione { background: var(--stato-attenzione-sfondo); color: var(--stato-attenzione-testo); }
+.fascia-sconsigliata { background: var(--stato-sconsigliata-sfondo); color: var(--stato-sconsigliata-testo); }
+.fascia-sconosciuto { background: var(--stato-sconosciuto-sfondo); color: var(--stato-sconosciuto-testo); }
+.fascia-nuova { background: var(--accento-sfondo); color: var(--accento-testo); }
+
+/* Sopra la fascia la X di chiusura prende il colore del testo della fascia. */
+.popup-card .leaflet-popup-close-button {
+  z-index: 1;
+}
+
+.fascia svg {
+  flex: none;
+}
+
+.fascia .motivi {
+  font-weight: 400;
+}
+
+.card-corpo {
+  padding: 12px 14px 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-label {
-  font-weight: bold;
-  margin-bottom: 5px;
-  color: #333;
+.card-intestazione h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.25;
 }
 
-input {
-  padding: 8px;
-  border: 1px solid #ccc;
-  border-radius: 5px;
-  width: 100%;
-  box-sizing: border-box;
+.testo-secondario,
+.card-intestazione .testo-secondario {
+  color: var(--card-testo-secondario);
+  font-size: 0.875rem;
 }
 
-button {
-  padding: 10px 15px;
-  background-color: #007bff;
-  color: #fff;
-  border: none;
-  border-radius: 5px;
-  cursor: pointer;
-  transition: background-color 0.3s;
-}
-
-button:hover {
-  background-color: #0056b3;
-}
-
-/* Responsive Design */
-@media (max-width: 768px) {
-  .leaflet-container {
-    width: 95%;
-    height: 70%;
-  }
-
-  form {
-    width: 100%;
-  }
-}
-
-@media (max-width: 480px) {
-  h1 {
-    font-size: 1.5rem;
-  }
-
-  .leaflet-container {
-    width: 100%;
-    height: 60%;
-  }
-
-  .leaflet-popup-content {
-    font-size: 0.9rem;
-  }
-
-  button {
-    font-size: 0.9rem;
-  }
-}
-
-.leaflet-popup-content label#bandiera_blu {
-  display: flex;
+.badge-blu {
+  display: inline-flex;
   align-items: center;
-  font-size: 0.9rem; /* Riduci la dimensione del testo */
+  gap: 4px;
+  margin-top: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--badge-blu-sfondo);
+  color: var(--badge-blu-testo);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
-.leaflet-popup-content label#bandiera_blu input[type="checkbox"] {
-  margin-right: 5px; /* Aggiungi spazio tra la casella di controllo e il testo */
-  transform: scale(0.8); /* Riduci le dimensioni dell'input */
-}
-/* index.css */
-/* Meteo e messaggi */
-.meteo p {
-  margin: 4px 0;
+.temperatura {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
 }
 
-.meteo-info {
-  color: #666;
-  font-size: 0.85rem;
+.temperatura .icona-meteo {
+  grid-row: span 2;
+  font-size: 2.6rem;
+  line-height: 1;
 }
 
-.meteo-avviso {
-  background: #fff4e5;
-  border-left: 4px solid #f0a020;
-  padding: 6px 8px;
-  font-size: 0.85rem;
+.temperatura .gradi {
+  font-size: 2.4rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
-.meteo-errore {
-  color: #b00020;
-  font-size: 0.9rem;
+.temperatura .descrizione {
+  color: var(--card-testo-secondario);
+  font-size: 0.875rem;
 }
 
-.banner-errore {
-  background: #fdecea;
-  color: #b00020;
-  border-radius: 5px;
-  margin: 0 0 12px;
-  padding: 10px 14px;
-  text-align: center;
+.temperatura .descrizione::first-letter {
+  text-transform: uppercase;
 }
 
-button:disabled {
-  background-color: #8aaed6;
-  cursor: wait;
-}
-
-/* Rimozione di una spiaggia */
-.pulsante-secondario {
-  background-color: #e9ecef;
-  color: #333;
-  margin-top: 8px;
-}
-
-.pulsante-secondario:hover {
-  background-color: #d6d9dc;
-}
-
-.pulsante-pericolo {
-  background-color: #c62828;
-}
-
-.pulsante-pericolo:hover {
-  background-color: #a31515;
-}
-
-.pulsante-pericolo:disabled {
-  background-color: #e0a0a0;
-}
-
-.conferma-rimozione {
-  border-top: 1px solid #ddd;
-  margin-top: 8px;
-  padding-top: 8px;
-}
-
-.conferma-rimozione p {
+.riquadri {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr;
+  gap: 6px;
   margin: 0;
 }
 
-.pulsanti {
+.riquadro {
+  background: var(--riquadro-sfondo);
+  border-radius: 10px;
+  padding: 8px;
+  min-width: 0;
+}
+
+.riquadro dt {
+  color: var(--card-testo-secondario);
+  font-size: 0.875rem;
+}
+
+.riquadro dd {
+  margin: 2px 0 0;
+  font-size: 1rem;
+}
+
+.riga-vento {
   display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.freccia-vento {
+  flex: none;
+  color: var(--accento-sfondo);
+  transition: transform 0.3s;
+}
+
+.riquadro .dettaglio {
+  display: block;
+  color: var(--card-testo-secondario);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.aggiornato {
+  color: var(--card-testo-secondario);
+  font-size: 0.875rem;
+}
+
+.avviso {
+  background: var(--avviso-sfondo);
+  color: var(--avviso-testo);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.875rem;
+}
+
+.messaggio-errore {
+  color: var(--errore-testo);
+  font-size: 0.9375rem;
+}
+
+/* ---------- Pulsanti ---------- */
+button {
+  font: inherit;
+  min-height: 44px; /* bersaglio comodo da toccare */
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.pulsante-primario {
+  background: var(--accento-sfondo);
+  color: var(--accento-testo);
+  font-weight: 600;
+}
+
+.pulsante-pericolo {
+  background: var(--pericolo-sfondo);
+  color: var(--pericolo-testo);
+  font-weight: 600;
+}
+
+/* Meno in evidenza: solo testo, sottolineato. */
+.pulsante-testo {
+  background: transparent;
+  color: var(--card-testo-secondario);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pulsante-rimuovi:hover {
+  color: var(--errore-testo);
+}
+
+.azioni {
+  display: flex;
+  align-items: center;
   gap: 8px;
 }
 
-.pulsanti button {
+.azioni-card {
+  justify-content: space-between;
+  border-top: 1px solid var(--bordo);
+  padding-top: 10px;
+}
+
+.azioni-card .pulsante-primario {
   flex: 1;
-  margin-top: 0;
+}
+
+/* ---------- Moduli ---------- */
+.form-spiaggia,
+.conferma-rimozione {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.form-spiaggia h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.form-spiaggia label,
+.conferma-rimozione label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.form-spiaggia .riga-casella {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9375rem;
+}
+
+.riga-casella input {
+  width: 20px;
+  height: 20px;
+}
+
+input[type='text'],
+input[type='password'] {
+  font: inherit;
+  font-size: 1rem; /* 16px: evita lo zoom automatico su iPhone */
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--bordo);
+  background: var(--card-sfondo);
+  color: var(--card-testo);
+  width: 100%;
+}
+
+.conferma-rimozione {
+  flex: 1;
+}
+
+/* ---------- Telefono ---------- */
+@media (max-width: 600px) {
+  .intestazione h1 {
+    padding: 8px 12px;
+    font-size: 1.25rem;
+  }
+
+  .contenitore-mappa {
+    padding: 0;
+  }
+
+  .mappa {
+    border-radius: 0;
+    height: calc(100dvh - 48px);
+    min-height: 0;
+  }
+
+  .suggerimento-mappa {
+    white-space: normal;
+    width: max-content;
+    max-width: calc(100% - 100px);
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .freccia-vento {
+    transition: none;
+  }
 }
