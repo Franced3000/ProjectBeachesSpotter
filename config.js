@@ -2,42 +2,91 @@
 // Non stampare MAI i valori di DB_MONGO, OPEN_WEATHER o WRITE_PASSWORD.
 require('dotenv').config({ quiet: true });
 
-const produzione = process.env.NODE_ENV === 'production';
+const LUNGHEZZA_MIN_PASSWORD = 12;
+const LUNGHEZZA_MIN_PASSWORD_PRODUZIONE = 16;
 
-// Origini autorizzate per CORS: in produzione dal .env (anche più domini separati da virgola),
-// in sviluppo solo il dev server di Vite.
-const originiConsentite = produzione
-  ? (process.env.FRONTEND_URL || '')
-      .split(',')
-      .map((o) => o.trim().replace(/\/$/, ''))
-      .filter(Boolean)
-  : ['http://localhost:5173'];
+// FRONTEND_URL -> elenco di origini (anche più domini separati da virgola).
+// Ogni voce deve essere un'origine pura: schema + dominio (+ porta), senza percorso.
+function leggiOrigini(testo, { produzione }) {
+  const origini = [];
+  const errori = [];
+  for (const voce of (testo || '').split(',').map((o) => o.trim()).filter(Boolean)) {
+    let url;
+    try {
+      url = new URL(voce);
+    } catch {
+      errori.push(`FRONTEND_URL: "${voce}" non è un indirizzo valido (esempio: https://beach-spotter.vercel.app).`);
+      continue;
+    }
+    if (url.origin !== voce.replace(/\/$/, '')) {
+      errori.push(`FRONTEND_URL: "${voce}" deve essere solo l'origine, senza percorso (esempio: ${url.origin}).`);
+    } else if (produzione && url.protocol !== 'https:') {
+      errori.push(`FRONTEND_URL: "${voce}" in produzione deve iniziare con https://.`);
+    } else {
+      origini.push(url.origin);
+    }
+  }
+  return { origini, errori };
+}
 
-const config = {
-  produzione,
-  porta: Number(process.env.PORT) || 3001,
-  mongoUri: process.env.DB_MONGO || '',
-  chiaveOpenWeather: (process.env.OPEN_WEATHER || '').trim(),
-  passwordScrittura: process.env.WRITE_PASSWORD || '',
-  originiConsentite,
-  // Dietro un proxy (es. Render) serve per leggere il vero IP del client nel limite di richieste.
-  trustProxy: process.env.TRUST_PROXY ? Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY : false,
-};
+// TRUST_PROXY: numero di proxy davanti al server (su Render di solito 1). Solo un intero da 1 a 5:
+// "true" farebbe credere a qualsiasi X-Forwarded-For e il limite di richieste si aggirerebbe.
+function leggiTrustProxy(testo) {
+  if (testo === undefined || testo.trim() === '') return { valore: false, errore: null };
+  const t = testo.trim();
+  if (/^[1-5]$/.test(t)) return { valore: Number(t), errore: null };
+  return { valore: false, errore: `TRUST_PROXY: deve essere un numero intero da 1 a 5 (il numero di proxy davanti al server), non "${t.slice(0, 10)}".` };
+}
 
-// Avvisi all'avvio: dicono COSA manca, mai il valore.
-function avvisiConfigurazione() {
+function creaConfig(env = process.env) {
+  const produzione = env.NODE_ENV === 'production';
+  // In sviluppo solo il dev server di Vite; in produzione solo quanto indicato in FRONTEND_URL.
+  const { origini, errori: erroriOrigini } = produzione
+    ? leggiOrigini(env.FRONTEND_URL, { produzione })
+    : { origini: ['http://localhost:5173'], errori: [] };
+  const trust = leggiTrustProxy(env.TRUST_PROXY);
+
+  const config = {
+    produzione,
+    porta: Number(env.PORT) || 3001,
+    mongoUri: env.DB_MONGO || '',
+    chiaveOpenWeather: (env.OPEN_WEATHER || '').trim(),
+    passwordScrittura: env.WRITE_PASSWORD || '',
+    originiConsentite: origini,
+    // Dietro un proxy (es. Render) serve per leggere il vero IP del client nel limite di richieste.
+    trustProxy: trust.valore,
+  };
+
+  // Errori: in produzione il server non parte. Dicono COSA è sbagliato, mai i valori segreti.
+  const errori = [...erroriOrigini];
+  if (trust.errore) errori.push(trust.errore);
+  if (produzione) {
+    if (!env.FRONTEND_URL) errori.push('FRONTEND_URL non impostata: indica il dominio del frontend (es. https://beach-spotter.vercel.app).');
+    if (!config.mongoUri) errori.push('DB_MONGO non impostata: il database non sarebbe disponibile.');
+    if (config.passwordScrittura && config.passwordScrittura.length < LUNGHEZZA_MIN_PASSWORD_PRODUZIONE) {
+      errori.push(`WRITE_PASSWORD è più corta di ${LUNGHEZZA_MIN_PASSWORD_PRODUZIONE} caratteri: in produzione usane una più lunga.`);
+    }
+  }
+
+  // Avvisi: il server parte comunque.
   const avvisi = [];
-  if (!config.mongoUri) avvisi.push('DB_MONGO non impostata: il database non sarà disponibile.');
+  if (!config.mongoUri && !produzione) avvisi.push('DB_MONGO non impostata: il database non sarà disponibile.');
   if (!config.chiaveOpenWeather) avvisi.push('OPEN_WEATHER non impostata: il meteo non sarà disponibile.');
   if (!config.passwordScrittura) {
     avvisi.push('WRITE_PASSWORD non impostata: aggiunta, modifica e cancellazione delle spiagge sono disattivate.');
-  } else if (config.passwordScrittura.length < 12) {
-    avvisi.push('WRITE_PASSWORD è più corta di 12 caratteri: usane una più lunga.');
+  } else if (!produzione && config.passwordScrittura.length < LUNGHEZZA_MIN_PASSWORD) {
+    avvisi.push(`WRITE_PASSWORD è più corta di ${LUNGHEZZA_MIN_PASSWORD} caratteri: usane una più lunga.`);
   }
-  if (produzione && config.originiConsentite.length === 0) {
-    avvisi.push('FRONTEND_URL non impostata in produzione: nessun sito potrà chiamare il backend dal browser.');
+  if (produzione && env.RENDER && !config.trustProxy) {
+    avvisi.push('Su Render manca TRUST_PROXY (di solito 1): il limite di richieste vedrebbe l\'IP del proxy, non quello dei visitatori.');
   }
-  return avvisi;
+
+  return { config, errori, avvisi };
 }
 
-module.exports = { config, avvisiConfigurazione };
+const { config, errori, avvisi } = creaConfig();
+
+const erroriConfigurazione = () => errori;
+const avvisiConfigurazione = () => avvisi;
+
+module.exports = { config, erroriConfigurazione, avvisiConfigurazione, creaConfig };

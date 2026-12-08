@@ -272,6 +272,48 @@ describe('sicurezza generale', () => {
 });
 
 describe('configurazioni e limiti', () => {
+  test('/salute risponde subito, anche oltre il limite generale', async () => {
+    const limitata = await avviaApp({ massimiLimiti: { generale: 1 } });
+    try {
+      assert.equal((await limitata.richiesta('GET', '/beaches')).status, 200);
+      assert.equal((await limitata.richiesta('GET', '/beaches')).status, 429);
+      const salute = await limitata.richiesta('GET', '/salute');
+      assert.equal(salute.status, 200);
+      assert.deepEqual(salute.corpo, { ok: true });
+    } finally {
+      await limitata.chiudi();
+    }
+  });
+
+  test("senza TRUST_PROXY un X-Forwarded-For inventato non cambia l'IP visto dal backend", async () => {
+    const r = await app.richiesta('GET', '/ip', { intestazioni: { 'X-Forwarded-For': '203.0.113.9' } });
+    assert.equal(r.corpo.ip, '127.0.0.1');
+    assert.equal(r.corpo.proxyFidati, 0);
+    assert.equal(r.corpo.indirizziInoltrati, 1);
+    assert.equal(r.intestazioni.get('cache-control'), 'no-store');
+  });
+
+  test("con TRUST_PROXY=1 conta l'ultimo indirizzo aggiunto dal proxy, non quelli inventati dal client", async () => {
+    const dietroProxy = await avviaApp({ trustProxy: 1, massimiLimiti: { scrittura: 2 } });
+    try {
+      // Il client inventa il primo indirizzo, il proxy aggiunge in fondo quello vero.
+      const ip = (inventato) => ({ 'X-Forwarded-For': `${inventato}, 198.51.100.7` });
+      assert.equal((await dietroProxy.richiesta('GET', '/ip', { intestazioni: ip('203.0.113.1') })).corpo.ip, '198.51.100.7');
+      // Cambiare l'indirizzo inventato a ogni tentativo non aggira il limite.
+      for (let i = 0; i < 2; i++) {
+        const r = await dietroProxy.richiesta('DELETE', `/beaches/${ID_INESISTENTE}`, { password: 'x', intestazioni: ip(`203.0.113.${i + 10}`) });
+        assert.equal(r.status, 401);
+      }
+      const bloccata = await dietroProxy.richiesta('DELETE', `/beaches/${ID_INESISTENTE}`, { password: 'x', intestazioni: ip('203.0.113.99') });
+      assert.equal(bloccata.status, 429);
+      // Un altro visitatore vero (altro indirizzo aggiunto dal proxy) non è bloccato.
+      const altro = await dietroProxy.richiesta('DELETE', `/beaches/${ID_INESISTENTE}`, { password: 'x', intestazioni: { 'X-Forwarded-For': '198.51.100.8' } });
+      assert.equal(altro.status, 401);
+    } finally {
+      await dietroProxy.chiudi();
+    }
+  });
+
   test('senza WRITE_PASSWORD le modifiche sono disattivate (503), la lettura funziona', async () => {
     const senza = await avviaApp({ password: '' });
     try {

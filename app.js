@@ -24,6 +24,9 @@ function creaApp({ config, servizioMeteo, limiti = creaLimiti() }) {
   if (config.trustProxy) app.set('trust proxy', config.trustProxy);
 
   app.use(helmet());
+
+  // Controllo di salute per Render (Health Check Path): leggero, senza database né limiti.
+  app.get('/salute', (req, res) => res.json({ ok: true }));
   app.use(
     cors({
       origin: (origine, callback) => {
@@ -48,6 +51,17 @@ function creaApp({ config, servizioMeteo, limiti = creaLimiti() }) {
       meteo: config.chiaveOpenWeather ? 'configurato' : 'non configurato',
       scrittura: config.passwordScrittura ? 'protetta da password' : 'disattivata',
       openWeather: servizioMeteo.statistiche(),
+    });
+  });
+
+  // L'IP con cui il backend vede chi chiama (quello usato dal limite di richieste): serve per
+  // verificare TRUST_PROXY dopo la pubblicazione. Mostra a ciascuno solo il proprio indirizzo.
+  app.get('/ip', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      ip: req.ip,
+      proxyFidati: config.trustProxy || 0,
+      indirizziInoltrati: (req.get('x-forwarded-for') || '').split(',').filter((v) => v.trim()).length,
     });
   });
 

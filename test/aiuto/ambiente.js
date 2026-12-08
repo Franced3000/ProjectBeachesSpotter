@@ -55,16 +55,16 @@ async function fermaDatabase() {
 
 /**
  * Avvia un'app di prova. Opzioni: password (stringa, '' = scrittura disattivata),
- * massimiLimiti (es. { scrittura: 3 }), origini (CORS), chiaveMeteo.
+ * massimiLimiti (es. { scrittura: 3 }), origini (CORS), chiaveMeteo, trustProxy (numero di proxy).
  * Restituisce { url, richiesta, meteo, chiudi }.
  */
-async function avviaApp({ password = PASSWORD, massimiLimiti = {}, origini = ['http://localhost:5173'], chiaveMeteo = 'finta' } = {}) {
+async function avviaApp({ password = PASSWORD, massimiLimiti = {}, origini = ['http://localhost:5173'], chiaveMeteo = 'finta', trustProxy = false } = {}) {
   const { finto, servizio } = creaMeteoFinto();
   const config = {
     originiConsentite: origini,
     passwordScrittura: password,
     chiaveOpenWeather: chiaveMeteo,
-    trustProxy: false,
+    trustProxy,
   };
   // Limiti alti di default: i test che non li riguardano non devono inciampare nei contatori.
   const limiti = creaLimiti({ generale: 10000, meteo: 10000, scrittura: 10000, ...massimiLimiti });

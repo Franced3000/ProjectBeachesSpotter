@@ -1,9 +1,17 @@
 // Avvio del backend: configurazione dal .env, connessione a MongoDB e server in ascolto.
 // L'app vera e propria è in app.js (così i test la possono costruire senza avviarla).
 const mongoose = require('mongoose');
-const { config, avvisiConfigurazione } = require('./config');
+const { config, erroriConfigurazione, avvisiConfigurazione } = require('./config');
 const { creaServizioMeteo } = require('./services/meteo');
 const { creaApp } = require('./app');
+
+// Configurazione sbagliata: meglio non partire che partire aperti a tutti o senza database.
+const errori = erroriConfigurazione();
+if (errori.length) {
+  for (const errore of errori) console.error(`[config] ${errore}`);
+  console.error("[config] Server non avviato: correggi le variabili d'ambiente.");
+  process.exit(1);
+}
 
 const servizioMeteo = creaServizioMeteo({ chiave: config.chiaveOpenWeather });
 const app = creaApp({ config, servizioMeteo });
