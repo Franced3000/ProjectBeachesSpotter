@@ -8,9 +8,12 @@ const logMuto = { info() {}, warn() {} };
 
 const RISPOSTA_OK = {
   weather: [{ id: 800, description: 'cielo sereno', icon: '01d' }],
-  main: { temp: 21.5, feels_like: 21, temp_min: 20, temp_max: 23, humidity: 60 },
+  main: { temp: 21.5, feels_like: 21, temp_min: 20, temp_max: 23, humidity: 60, pressure: 1016 },
   clouds: { all: 0 },
   wind: { speed: 5, deg: 225, gust: 8 },
+  visibility: 10000,
+  sys: { sunrise: 1765174200, sunset: 1765209600 },
+  timezone: 3600,
   dt: 1765190000,
 };
 
@@ -54,6 +57,11 @@ test('la seconda richiesta per la stessa zona usa la cache e non chiama OpenWeat
   assert.equal(seconda.meteo.codice, 800);
   assert.equal(seconda.meteo.vento.direzione, 'SO');
   assert.equal(seconda.meteo.vento.velocitaKmh, 18);
+  assert.equal(seconda.meteo.pressione, 1016);
+  assert.equal(seconda.meteo.visibilitaKm, 10);
+  assert.equal(seconda.meteo.alba, new Date(1765174200 * 1000).toISOString());
+  assert.equal(seconda.meteo.tramonto, new Date(1765209600 * 1000).toISOString());
+  assert.equal(seconda.meteo.fusoOrarioSec, 3600);
   assert.equal(meteo.statistiche().cacheUsata, 1);
 });
 

@@ -48,6 +48,7 @@ const ERRORI = {
 
 const numero = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const arrotonda1 = (n) => Math.round(n * 10) / 10;
+const istante = (sec) => (numero(sec) === null ? null : new Date(sec * 1000).toISOString());
 
 function arrotonda2(n) {
   return Math.round(n * 100) / 100;
@@ -72,7 +73,12 @@ function trasformaAttuale(dati) {
     umidita: numero(main.humidity),
     nuvolosita: dati.clouds ? numero(dati.clouds.all) : null,
     vento: descriviVento(dati.wind),
-    rilevatoIl: typeof dati.dt === 'number' ? new Date(dati.dt * 1000).toISOString() : null,
+    pressione: numero(main.pressure), // hPa
+    visibilitaKm: numero(dati.visibility) === null ? null : arrotonda1(dati.visibility / 1000),
+    alba: istante(dati.sys && dati.sys.sunrise),
+    tramonto: istante(dati.sys && dati.sys.sunset),
+    fusoOrarioSec: numero(dati.timezone) ?? 0, // scostamento da UTC della località (per alba/tramonto)
+    rilevatoIl: istante(dati.dt),
   };
 }
 
