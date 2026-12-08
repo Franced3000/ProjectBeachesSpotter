@@ -26,16 +26,13 @@ function creaRouterSpiagge({ servizioMeteo, richiediPassword }) {
     })
   );
 
-  // Meteo attuale di una spiaggia (con cache: vedi services/meteo.js).
-  router.get(
-    '/:id/meteo',
-    limiteMeteo,
-    validaId,
+  // Dati da OpenWeather per una spiaggia (con cache: vedi services/meteo.js).
+  const datiMeteo = (ottieni) =>
     asincrono(async (req, res) => {
       const spiaggia = await Beach.findById(req.params.id, 'latitude longitude').lean();
       if (!spiaggia) return nonTrovata(res);
       try {
-        const risultato = await servizioMeteo.ottieniMeteo(spiaggia.latitude, spiaggia.longitude);
+        const risultato = await ottieni(spiaggia.latitude, spiaggia.longitude);
         res.json({ spiaggiaId: req.params.id, ...risultato });
       } catch (errore) {
         if (errore instanceof ErroreMeteo) {
@@ -43,8 +40,13 @@ function creaRouterSpiagge({ servizioMeteo, richiediPassword }) {
         }
         throw errore;
       }
-    })
-  );
+    });
+
+  // Meteo attuale.
+  router.get('/:id/meteo', limiteMeteo, validaId, datiMeteo(servizioMeteo.ottieniMeteo));
+
+  // Previsioni dei prossimi 5 giorni, riassunte per giorno.
+  router.get('/:id/previsioni', limiteMeteo, validaId, datiMeteo(servizioMeteo.ottieniPrevisioni));
 
   router.post(
     '/',

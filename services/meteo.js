@@ -1,17 +1,19 @@
 // Servizio meteo: unico punto del progetto che chiama OpenWeather.
 //
-// - Cache in memoria per "zona" (coordinate arrotondate a 2 decimali, circa 1 km):
-//   la stessa zona viene richiesta a OpenWeather al massimo una volta ogni 10 minuti.
-// - Richieste simultanee per la stessa zona: parte UNA sola chiamata, le altre la aspettano.
-// - Errori 401/429: pausa automatica delle chiamate e, se c'è, uso del dato in cache anche vecchio.
+// Due tipi di dato, entrambi delle API gratuite di OpenWeather:
+//   - attuale:    meteo di adesso                (cache 10 minuti)
+//   - previsioni: prossimi 5 giorni, ogni 3 ore  (cache 30 minuti; OpenWeather le aggiorna ogni 3 ore)
+//
+// Per entrambi:
+// - Cache in memoria per "zona" (coordinate arrotondate a 2 decimali, circa 1 km).
+// - Richieste simultanee per la stessa zona e tipo: parte UNA sola chiamata, le altre la aspettano.
+// - Errori 401/429: pausa automatica di TUTTE le chiamate e, se c'è, uso del dato in cache anche vecchio.
 // - Contatore delle chiamate (giorno/mese UTC e ultimo minuto) nei log, senza dati sensibili.
 //
 // La chiave non viene mai scritta nei log né restituita al client: l'URL con la chiave
 // esiste solo dentro chiamaOpenWeather().
 
 const { descriviVento } = require('../utils/vento');
-
-const URL_METEO_ATTUALE = 'https://api.openweathermap.org/data/2.5/weather';
 
 const MINUTO = 60 * 1000;
 
@@ -44,6 +46,9 @@ const ERRORI = {
     new ErroreMeteo('METEO_NON_DISPONIBILE', 502, 'Il servizio meteo al momento non risponde. Riprova più tardi.'),
 };
 
+const numero = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const arrotonda1 = (n) => Math.round(n * 10) / 10;
+
 function arrotonda2(n) {
   return Math.round(n * 100) / 100;
 }
@@ -52,29 +57,94 @@ function chiaveZona(lat, lon) {
   return `${arrotonda2(lat).toFixed(2)},${arrotonda2(lon).toFixed(2)}`;
 }
 
-// Risposta di OpenWeather -> solo i campi che servono al frontend.
-function trasforma(dati) {
+// Meteo attuale di OpenWeather -> solo i campi che servono al frontend.
+function trasformaAttuale(dati) {
   const condizione = (dati.weather && dati.weather[0]) || {};
   const main = dati.main || {};
   return {
     descrizione: condizione.description || null,
     icona: condizione.icon || null,
-    temperatura: typeof main.temp === 'number' ? main.temp : null,
-    percepita: typeof main.feels_like === 'number' ? main.feels_like : null,
-    minima: typeof main.temp_min === 'number' ? main.temp_min : null,
-    massima: typeof main.temp_max === 'number' ? main.temp_max : null,
-    umidita: typeof main.humidity === 'number' ? main.humidity : null,
-    nuvolosita: dati.clouds && typeof dati.clouds.all === 'number' ? dati.clouds.all : null,
+    temperatura: numero(main.temp),
+    percepita: numero(main.feels_like),
+    minima: numero(main.temp_min),
+    massima: numero(main.temp_max),
+    umidita: numero(main.humidity),
+    nuvolosita: dati.clouds ? numero(dati.clouds.all) : null,
     vento: descriviVento(dati.wind),
     rilevatoIl: typeof dati.dt === 'number' ? new Date(dati.dt * 1000).toISOString() : null,
   };
 }
 
+// Previsioni ogni 3 ore -> un riepilogo per giorno (giorni secondo l'ora locale della spiaggia).
+function trasformaPrevisioni(dati) {
+  const fusoSec = (dati.city && numero(dati.city.timezone)) || 0;
+  const perGiorno = new Map(); // 'AAAA-MM-GG' -> campioni
+
+  for (const campione of Array.isArray(dati.list) ? dati.list : []) {
+    if (typeof campione.dt !== 'number') continue;
+    const locale = new Date((campione.dt + fusoSec) * 1000); // "ora locale" letta con i metodi UTC
+    const data = locale.toISOString().slice(0, 10);
+    if (!perGiorno.has(data)) perGiorno.set(data, []);
+    perGiorno.get(data).push({ ...campione, oraLocale: locale.getUTCHours() });
+  }
+
+  const giorni = [];
+  for (const [data, campioni] of perGiorno) {
+    const main = campioni.map((c) => c.main || {});
+    const minime = main.map((m) => numero(m.temp_min) ?? numero(m.temp)).filter((t) => t !== null);
+    const massime = main.map((m) => numero(m.temp_max) ?? numero(m.temp)).filter((t) => t !== null);
+
+    // Condizioni "del giorno": il campione più vicino a mezzogiorno.
+    const mezzogiorno = campioni.reduce((a, b) => (Math.abs(b.oraLocale - 12) < Math.abs(a.oraLocale - 12) ? b : a));
+    const condizione = (mezzogiorno.weather && mezzogiorno.weather[0]) || {};
+
+    // Vento: il campione più ventoso, con la raffica massima della giornata.
+    const ventosi = campioni.filter((c) => c.wind && numero(c.wind.speed) !== null);
+    const piuVentoso = ventosi.length
+      ? ventosi.reduce((a, b) => (b.wind.speed > a.wind.speed ? b : a))
+      : null;
+    const raffiche = campioni.map((c) => c.wind && numero(c.wind.gust)).filter((g) => g !== null && g !== undefined);
+
+    const probabilita = campioni.map((c) => numero(c.pop)).filter((p) => p !== null);
+    const pioggia = campioni.reduce(
+      (somma, c) => somma + ((c.rain && numero(c.rain['3h'])) || 0) + ((c.snow && numero(c.snow['3h'])) || 0),
+      0
+    );
+
+    giorni.push({
+      data,
+      descrizione: condizione.description || null,
+      icona: condizione.icon || null,
+      minima: minime.length ? arrotonda1(Math.min(...minime)) : null,
+      massima: massime.length ? arrotonda1(Math.max(...massime)) : null,
+      ventoMassimo: piuVentoso
+        ? descriviVento({
+            speed: piuVentoso.wind.speed,
+            deg: piuVentoso.wind.deg,
+            gust: raffiche.length ? Math.max(...raffiche) : undefined,
+          })
+        : null,
+      probabilitaPioggia: probabilita.length ? Math.round(Math.max(...probabilita) * 100) : null,
+      pioggiaMm: arrotonda1(pioggia),
+      // Il primo e l'ultimo giorno possono essere coperti solo in parte (meno di 8 fasce da 3 ore).
+      fasceOrarie: campioni.length,
+    });
+  }
+
+  return { giorni, fusoOrarioSec: fusoSec };
+}
+
+const TIPI = {
+  attuale: { url: 'https://api.openweathermap.org/data/2.5/weather', trasforma: trasformaAttuale },
+  previsioni: { url: 'https://api.openweathermap.org/data/2.5/forecast', trasforma: trasformaPrevisioni },
+};
+
 function creaServizioMeteo({
   chiave,
   fetchFn = globalThis.fetch,
   ora = Date.now,
-  ttlMs = 10 * MINUTO, // dato "fresco": riusato senza richiamare OpenWeather
+  ttlMs = 10 * MINUTO, // meteo attuale "fresco": riusato senza richiamare OpenWeather
+  ttlPrevisioniMs = 30 * MINUTO,
   vecchioMaxMs = 6 * 60 * MINUTO, // dato "vecchio" ancora mostrabile se OpenWeather è in errore
   pausaDopo401Ms = 5 * MINUTO,
   pausaDopo429Ms = 1 * MINUTO,
@@ -82,9 +152,10 @@ function creaServizioMeteo({
   timeoutMs = 8000,
   log = console,
 } = {}) {
-  const cache = new Map(); // zona -> { meteo, ottenutoIl }
-  const inVolo = new Map(); // zona -> Promise della chiamata in corso
-  let pausa = null; // { finoA, errore } dopo un 401/429
+  const durata = { attuale: ttlMs, previsioni: ttlPrevisioniMs };
+  const cache = new Map(); // 'tipo:zona' -> { dati, ottenutoIl }
+  const inVolo = new Map(); // 'tipo:zona' -> Promise della chiamata in corso
+  let pausa = null; // { finoA, crea } dopo un 401/429
 
   const contatore = {
     giorno: null,
@@ -92,6 +163,7 @@ function creaServizioMeteo({
     chiamateOggi: 0,
     chiamateMese: 0,
     chiamateTotali: 0,
+    perTipo: { attuale: 0, previsioni: 0 },
     ultimoMinuto: [], // timestamp delle chiamate recenti
     cacheUsata: 0,
     richiesteUnite: 0,
@@ -99,7 +171,7 @@ function creaServizioMeteo({
     errori: {},
   };
 
-  function registraChiamata(zona, esito, durataMs) {
+  function registraChiamata(tipo, zona, esito, durataMs) {
     const adesso = ora();
     const iso = new Date(adesso).toISOString();
     const giorno = iso.slice(0, 10); // OpenWeather azzera le quote giornaliere in UTC
@@ -115,6 +187,7 @@ function creaServizioMeteo({
     contatore.chiamateOggi += 1;
     contatore.chiamateMese += 1;
     contatore.chiamateTotali += 1;
+    contatore.perTipo[tipo] += 1;
     contatore.ultimoMinuto = contatore.ultimoMinuto.filter((t) => adesso - t < MINUTO);
     contatore.ultimoMinuto.push(adesso);
     if (esito !== 200) contatore.errori[esito] = (contatore.errori[esito] || 0) + 1;
@@ -122,7 +195,7 @@ function creaServizioMeteo({
     const alMinuto = contatore.ultimoMinuto.length;
     log.info(
       `[OpenWeather] chiamata n. ${contatore.chiamateOggi} oggi (UTC), ${contatore.chiamateMese} questo mese, ` +
-        `${alMinuto} nell'ultimo minuto – zona ${zona} – esito ${esito} – ${durataMs} ms`
+        `${alMinuto} nell'ultimo minuto – ${tipo} – zona ${zona} – esito ${esito} – ${durataMs} ms`
     );
     if (alMinuto >= 50) {
       log.warn(`[OpenWeather] attenzione: ${alMinuto} chiamate nell'ultimo minuto (limite piano gratuito: 60/min).`);
@@ -130,7 +203,7 @@ function creaServizioMeteo({
   }
 
   // L'unica funzione che conosce la chiave. Non loggare mai `url`.
-  async function chiamaOpenWeather(lat, lon, zona) {
+  async function chiamaOpenWeather(tipo, lat, lon, zona) {
     const parametri = new URLSearchParams({
       lat: String(lat),
       lon: String(lon),
@@ -138,17 +211,17 @@ function creaServizioMeteo({
       lang: 'it',
       appid: chiave,
     });
-    const url = `${URL_METEO_ATTUALE}?${parametri}`;
+    const url = `${TIPI[tipo].url}?${parametri}`;
     const inizio = ora();
     let risposta;
     try {
       risposta = await fetchFn(url, { signal: AbortSignal.timeout(timeoutMs) });
     } catch {
       // Rete assente o timeout: l'errore originale non viene propagato (potrebbe contenere l'URL).
-      registraChiamata(zona, 'rete', ora() - inizio);
+      registraChiamata(tipo, zona, 'rete', ora() - inizio);
       throw ERRORI.nonDisponibile();
     }
-    registraChiamata(zona, risposta.status, ora() - inizio);
+    registraChiamata(tipo, zona, risposta.status, ora() - inizio);
 
     if (risposta.status === 401) {
       pausa = { finoA: ora() + pausaDopo401Ms, crea: ERRORI.chiaveNonValida };
@@ -161,21 +234,21 @@ function creaServizioMeteo({
     if (!risposta.ok) throw ERRORI.nonDisponibile();
 
     try {
-      return trasforma(await risposta.json());
+      return TIPI[tipo].trasforma(await risposta.json());
     } catch {
       throw ERRORI.nonDisponibile();
     }
   }
 
-  function salvaInCache(zona, meteo) {
-    cache.delete(zona); // reinserisce in fondo: la Map resta in ordine di aggiornamento
-    cache.set(zona, { meteo, ottenutoIl: ora() });
+  function salvaInCache(chiaveCache, dati) {
+    cache.delete(chiaveCache); // reinserisce in fondo: la Map resta in ordine di aggiornamento
+    cache.set(chiaveCache, { dati, ottenutoIl: ora() });
     while (cache.size > maxZone) cache.delete(cache.keys().next().value);
   }
 
-  function risultato(voce, origine, avviso) {
+  function risultato(tipo, voce, origine, avviso) {
     return {
-      meteo: voce.meteo,
+      [tipo === 'attuale' ? 'meteo' : 'previsioni']: voce.dati,
       origine, // 'openweather' | 'cache' | 'cache-vecchia'
       aggiornatoIl: new Date(voce.ottenutoIl).toISOString(),
       ...(avviso ? { avviso } : {}),
@@ -184,46 +257,49 @@ function creaServizioMeteo({
 
   // In caso di errore: se c'è un dato non troppo vecchio lo restituisce con un avviso,
   // altrimenti rilancia l'errore.
-  function datoVecchioOppure(zona, errore) {
-    const voce = cache.get(zona);
+  function datoVecchioOppure(tipo, chiaveCache, errore) {
+    const voce = cache.get(chiaveCache);
     if (voce && ora() - voce.ottenutoIl < vecchioMaxMs) {
       contatore.datiVecchiServiti += 1;
-      return risultato(voce, 'cache-vecchia', errore.message);
+      return risultato(tipo, voce, 'cache-vecchia', errore.message);
     }
     throw errore;
   }
 
-  async function aggiorna(zona, lat, lon) {
-    if (pausa && ora() < pausa.finoA) return datoVecchioOppure(zona, pausa.crea());
+  async function aggiorna(tipo, chiaveCache, zona, lat, lon) {
+    if (pausa && ora() < pausa.finoA) return datoVecchioOppure(tipo, chiaveCache, pausa.crea());
     pausa = null;
     try {
-      const meteo = await chiamaOpenWeather(lat, lon, zona);
-      salvaInCache(zona, meteo);
-      return risultato(cache.get(zona), 'openweather');
+      const dati = await chiamaOpenWeather(tipo, lat, lon, zona);
+      salvaInCache(chiaveCache, dati);
+      return risultato(tipo, cache.get(chiaveCache), 'openweather');
     } catch (errore) {
       if (!(errore instanceof ErroreMeteo)) throw errore;
-      return datoVecchioOppure(zona, errore);
+      return datoVecchioOppure(tipo, chiaveCache, errore);
     }
   }
 
-  async function ottieniMeteo(lat, lon) {
+  async function ottieni(tipo, lat, lon) {
     if (!chiave) throw ERRORI.nonConfigurato();
     const zona = chiaveZona(lat, lon);
+    const chiaveCache = `${tipo}:${zona}`;
 
-    const voce = cache.get(zona);
-    if (voce && ora() - voce.ottenutoIl < ttlMs) {
+    const voce = cache.get(chiaveCache);
+    if (voce && ora() - voce.ottenutoIl < durata[tipo]) {
       contatore.cacheUsata += 1;
-      return risultato(voce, 'cache');
+      return risultato(tipo, voce, 'cache');
     }
 
     // Stessa zona già in arrivo da OpenWeather: si aspetta quella, senza una nuova chiamata.
-    if (inVolo.has(zona)) {
+    if (inVolo.has(chiaveCache)) {
       contatore.richiesteUnite += 1;
-      return inVolo.get(zona);
+      return inVolo.get(chiaveCache);
     }
 
-    const promessa = aggiorna(zona, arrotonda2(lat), arrotonda2(lon)).finally(() => inVolo.delete(zona));
-    inVolo.set(zona, promessa);
+    const promessa = aggiorna(tipo, chiaveCache, zona, arrotonda2(lat), arrotonda2(lon)).finally(() =>
+      inVolo.delete(chiaveCache)
+    );
+    inVolo.set(chiaveCache, promessa);
     return promessa;
   }
 
@@ -233,17 +309,22 @@ function creaServizioMeteo({
       chiamateOggi: contatore.chiamateOggi,
       chiamateMese: contatore.chiamateMese,
       chiamateTotali: contatore.chiamateTotali,
+      chiamatePerTipo: { ...contatore.perTipo },
       chiamateUltimoMinuto: contatore.ultimoMinuto.filter((t) => adesso - t < MINUTO).length,
       cacheUsata: contatore.cacheUsata,
       richiesteUnite: contatore.richiesteUnite,
       datiVecchiServiti: contatore.datiVecchiServiti,
       errori: { ...contatore.errori },
-      zoneInCache: cache.size,
+      vociInCache: cache.size,
       inPausaFinoA: pausa && adesso < pausa.finoA ? new Date(pausa.finoA).toISOString() : null,
     };
   }
 
-  return { ottieniMeteo, statistiche };
+  return {
+    ottieniMeteo: (lat, lon) => ottieni('attuale', lat, lon),
+    ottieniPrevisioni: (lat, lon) => ottieni('previsioni', lat, lon),
+    statistiche,
+  };
 }
 
-module.exports = { creaServizioMeteo, ErroreMeteo, chiaveZona };
+module.exports = { creaServizioMeteo, ErroreMeteo, chiaveZona, trasformaPrevisioni };
