@@ -92,7 +92,7 @@ function Meteo({ dati, ora }) {
   );
 }
 
-export default function CardSpiaggia({ beach, datiMeteo, onModificata, onRimossa }) {
+export default function CardSpiaggia({ beach, datiMeteo, onModificata, onRimossa, onDettagli }) {
   const ora = useOra();
   const [inModifica, setInModifica] = useState(false);
   const [confermaRimozione, setConfermaRimozione] = useState(false);
@@ -128,8 +128,13 @@ export default function CardSpiaggia({ beach, datiMeteo, onModificata, onRimossa
           <>
             <Meteo dati={datiMeteo} ora={ora} />
             <div className="azioni azioni-card">
+              {!confermaRimozione && onDettagli && (
+                <button type="button" className="pulsante-primario" onClick={() => onDettagli(beach._id)}>
+                  Dettagli
+                </button>
+              )}
               {!confermaRimozione && (
-                <button type="button" className="pulsante-primario" onClick={() => setInModifica(true)}>
+                <button type="button" className="pulsante-secondario" onClick={() => setInModifica(true)}>
                   Modifica
                 </button>
               )}

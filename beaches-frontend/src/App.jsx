@@ -10,6 +10,8 @@ import { valutaSpiaggia } from './logica/valutaSpiaggia';
 import { iconaMarker } from './componenti/iconaMarker';
 import CardSpiaggia from './componenti/CardSpiaggia';
 import AggiuntaSpiaggia from './componenti/AggiuntaSpiaggia';
+import AdattaPopup from './componenti/AdattaPopup';
+import SchedaDettaglio from './componenti/SchedaDettaglio';
 import './index.css';
 
 // Icona predefinita di Leaflet (usata per il segnaposto di una nuova spiaggia).
@@ -34,6 +36,10 @@ export function SuggerimentoMappa() {
   );
 }
 
+// Margine in alto (px) lasciato libero quando la mappa si sposta per mostrare un popup: lo spazio
+// dei pulsanti dello zoom. L'altezza massima delle card in index.css (--popup-altezza-max) ne tiene conto.
+export const PADDING_POPUP_ALTO_SINISTRA = [16, 84];
+
 // Un clic o doppio clic su un marker non deve arrivare alla mappa (niente segnaposto, niente zoom).
 const fermaPropagazione = (e) => L.DomEvent.stopPropagation(e);
 const EVENTI_MARKER = { click: fermaPropagazione, dblclick: fermaPropagazione };
@@ -43,7 +49,9 @@ export default function App() {
   const [meteo, setMeteo] = useState({}); // id spiaggia -> risultato del backend
   const [erroreElenco, setErroreElenco] = useState('');
   const [erroreMeteo, setErroreMeteo] = useState('');
+  const [dettaglioId, setDettaglioId] = useState(null); // spiaggia aperta nella scheda di dettaglio
   const meteoCaricatoIl = useRef(0);
+  const mappaRef = useRef(null);
 
   const caricaMeteo = useCallback(async () => {
     try {
@@ -87,6 +95,17 @@ export default function App() {
     setBeaches((attuali) => attuali.map((b) => (b._id === aggiornata._id ? { ...b, ...aggiornata } : b)));
   const rimuovi = (id) => setBeaches((attuali) => attuali.filter((b) => b._id !== id));
 
+  // "Dettagli" nella card: chiude il popup e apre la scheda.
+  const apriDettagli = useCallback((id) => {
+    if (mappaRef.current) mappaRef.current.closePopup();
+    setDettaglioId(id);
+  }, []);
+  const chiudiDettagli = useCallback(() => {
+    setDettaglioId(null);
+    if (mappaRef.current) mappaRef.current.getContainer().focus();
+  }, []);
+  const spiaggiaAperta = dettaglioId ? beaches.find((b) => b._id === dettaglioId) : null;
+
   return (
     <div className="pagina">
       <header className="intestazione">
@@ -103,7 +122,7 @@ export default function App() {
         </p>
       )}
       <div className="contenitore-mappa">
-        <MapContainer center={[37.6, 13.6]} zoom={8} doubleClickZoom={false} className="mappa">
+        <MapContainer center={[37.6, 13.6]} zoom={8} doubleClickZoom={false} className="mappa" ref={mappaRef}>
           <TileLayer
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             attribution="&copy; OpenStreetMap contributors"
@@ -120,16 +139,32 @@ export default function App() {
                 bubblingMouseEvents={false}
                 eventHandlers={EVENTI_MARKER}
               >
-                <Popup className="popup-card" maxWidth={320} minWidth={260} autoPanPadding={[16, 16]}>
-                  <CardSpiaggia beach={beach} datiMeteo={dati} onModificata={sostituisci} onRimossa={rimuovi} />
+                <Popup
+                  className="popup-card"
+                  maxWidth={320}
+                  minWidth={260}
+                  autoPanPadding={[16, 16]}
+                  autoPanPaddingTopLeft={PADDING_POPUP_ALTO_SINISTRA}
+                >
+                  <CardSpiaggia
+                    beach={beach}
+                    datiMeteo={dati}
+                    onModificata={sostituisci}
+                    onRimossa={rimuovi}
+                    onDettagli={apriDettagli}
+                  />
                 </Popup>
               </Marker>
             );
           })}
           <AggiuntaSpiaggia onAggiungi={aggiungi} />
+          <AdattaPopup />
         </MapContainer>
         <SuggerimentoMappa />
       </div>
+      {spiaggiaAperta && (
+        <SchedaDettaglio beach={spiaggiaAperta} datiMeteo={meteo[spiaggiaAperta._id]} onChiudi={chiudiDettagli} />
+      )}
     </div>
   );
 }

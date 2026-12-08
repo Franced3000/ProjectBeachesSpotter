@@ -39,13 +39,13 @@ export function IconaStato({ livello }) {
 
 // Freccia del vento. `gradi` è la direzione DA CUI soffia (convenzione meteo):
 // la freccia punta verso dove il vento va, quindi è ruotata di gradi + 180.
-export function FrecciaVento({ gradi }) {
+export function FrecciaVento({ gradi, dimensione = 28 }) {
   if (typeof gradi !== 'number') return null;
   return (
     <svg
       className="freccia-vento"
-      width="28"
-      height="28"
+      width={dimensione}
+      height={dimensione}
       viewBox="0 0 24 24"
       aria-hidden="true"
       focusable="false"

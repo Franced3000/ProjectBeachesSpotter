@@ -32,6 +32,25 @@ export function meteoTutte() {
   });
 }
 
+// Previsioni dei prossimi 5 giorni di una spiaggia: { previsioni: { giorni, fusoOrarioSec }, origine,
+// aggiornatoIl, avviso? }. Riaprendo la scheda entro 10 minuti si riusa la risposta già avuta
+// (il backend le tiene comunque in cache 30 minuti).
+const PREVISIONI_VALIDE_MS = 10 * 60 * 1000;
+const previsioniRicevute = new Map(); // id -> { il, dati }
+
+export function previsioniSpiaggia(id) {
+  const salvate = previsioniRicevute.get(id);
+  if (salvate && Date.now() - salvate.il < PREVISIONI_VALIDE_MS) return Promise.resolve(salvate.dati);
+  return unaSolaVolta(`previsioni-${id}`, async () => {
+    const dati = (await axios.get(`${percorsoSpiaggia(id)}/previsioni`)).data;
+    previsioniRicevute.set(id, { il: Date.now(), dati });
+    return dati;
+  });
+}
+
+// Solo per i test.
+export const dimenticaPrevisioni = () => previsioniRicevute.clear();
+
 export async function aggiungiSpiaggia(spiaggia, password) {
   return (await axios.post(`${API_URL}/beaches`, spiaggia, conPassword(password))).data;
 }

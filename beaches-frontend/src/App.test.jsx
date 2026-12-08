@@ -102,3 +102,39 @@ test('riconosce gli elementi sopra la mappa e il doppio tocco', () => {
   expect(doppioClicDaMouse({ pointerType: 'touch' })).toBe(false);
   expect(doppioClicDaMouse({ sourceCapabilities: { firesTouchEvents: true } })).toBe(false);
 });
+
+test('"Dettagli" nella card apre la scheda con le previsioni e chiude il popup', async () => {
+  axios.get.mockImplementation(async (url) => {
+    if (url === '/api/beaches') return { data: [SPIAGGIA] };
+    if (url === '/api/beaches/meteo') return { data: { risultati: [] } };
+    if (url === `/api/beaches/${SPIAGGIA._id}/previsioni`) {
+      return { data: { origine: 'cache', aggiornatoIl: new Date().toISOString(), previsioni: { fusoOrarioSec: 0, giorni: [] } } };
+    }
+    throw new Error(`URL inatteso ${url}`);
+  });
+  const { container } = render(<App />);
+  await waitFor(() => expect(container.querySelector('.marker-stato')).not.toBeNull());
+
+  fireEvent.click(container.querySelector('.marker-stato'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Dettagli' }));
+
+  const scheda = await screen.findByRole('dialog', { name: 'Cala Test' });
+  expect(scheda).toHaveClass('scheda');
+  expect(await screen.findByText('Nessuna previsione disponibile.')).toBeInTheDocument();
+  expect(container.querySelector('.leaflet-popup')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Chiudi i dettagli' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test.each(['Rimuovi', 'Modifica'])('cliccando "%s" la card resta aperta', async (pulsante) => {
+  rispondi();
+  const { container } = render(<App />);
+  await waitFor(() => expect(container.querySelector('.marker-stato')).not.toBeNull());
+  fireEvent.click(container.querySelector('.marker-stato'));
+  fireEvent.click(await screen.findByRole('button', { name: pulsante }));
+
+  await new Promise((r) => setTimeout(r, 300)); // oltre la dissolvenza di chiusura di Leaflet (200 ms)
+  expect(container.querySelector('.leaflet-popup')).not.toBeNull();
+  expect(screen.getByLabelText('Password')).toBeInTheDocument(); // conferma o modulo di modifica
+});

@@ -160,6 +160,11 @@ body {
   white-space: nowrap;
 }
 
+/* Con un popup aperto il suggerimento sparisce: altrimenti ne coprirebbe la parte alta. */
+.contenitore-mappa:has(.leaflet-popup) .suggerimento-mappa {
+  display: none;
+}
+
 /* Marker colorati per stato */
 .marker-stato {
   background: none;
@@ -196,8 +201,8 @@ body {
 .popup-card .leaflet-popup-content {
   margin: 0;
   width: min(320px, calc(100vw - 48px)) !important;
-  font-size: 0.9375rem; /* 15px */
-  line-height: 1.45;
+  font-size: 0.875rem; /* 14px: card compatta, vedi sotto */
+  line-height: 1.35;
 }
 
 .popup-card .leaflet-popup-tip {
@@ -205,8 +210,8 @@ body {
 }
 
 .popup-card .leaflet-popup-close-button {
-  top: 6px !important;
-  right: 6px !important;
+  top: 2px !important;
+  right: 4px !important;
   width: 32px !important;
   height: 32px !important;
   font-size: 22px !important;
@@ -214,8 +219,112 @@ body {
   color: inherit !important;
 }
 
-.card p {
+/* Leaflet dà a ogni <p> del popup un margine di 17px sopra e sotto: nelle card non serve. */
+.card p,
+.popup-card .leaflet-popup-content .card p {
   margin: 0;
+}
+
+/* La card non supera lo spazio della mappa: altezza dello schermo meno intestazione (90px),
+   margine per lo zoom (84px), margine in basso (16px) e punta del popup (circa 25px).
+   Se il contenuto è di più scorre il corpo, mentre la fascia di stato resta visibile. */
+.popup-card {
+  --popup-altezza-max: max(260px, calc(100dvh - 215px));
+}
+
+.popup-card .card {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--popup-altezza-max);
+}
+
+.popup-card .card > .fascia {
+  flex: none;
+}
+
+.popup-card .card-corpo {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ---------- Card del popup più compatta ----------
+   Testo e spazi più piccoli che nella scheda di dettaglio, così la card sta tutta
+   nello schermo senza scorrere. Il testo non scende mai sotto i 14px. */
+.popup-card .fascia {
+  padding: 7px 40px 7px 12px;
+  font-size: 0.875rem;
+}
+
+.popup-card .card-corpo {
+  padding: 8px 12px 10px;
+  gap: 6px;
+}
+
+.popup-card .card-intestazione h2 {
+  font-size: 1rem;
+}
+
+.popup-card .badge-blu {
+  margin-top: 3px;
+  padding: 0 8px;
+}
+
+.popup-card .temperatura .icona-meteo {
+  font-size: 1.9rem;
+}
+
+.popup-card .temperatura .gradi {
+  font-size: 1.75rem;
+}
+
+.popup-card .riquadro {
+  padding: 5px 7px;
+}
+
+.popup-card .riquadro dd {
+  margin-top: 0;
+  font-size: 0.9375rem;
+}
+
+.popup-card .avviso {
+  padding: 6px 8px;
+}
+
+.popup-card button {
+  min-height: 38px;
+  padding: 6px 12px;
+}
+
+.popup-card .azioni-card {
+  padding-top: 8px;
+}
+
+.popup-card .form-spiaggia,
+.popup-card .conferma-rimozione {
+  gap: 6px;
+}
+
+.popup-card .form-spiaggia .riga-casella {
+  font-size: 0.875rem;
+}
+
+.popup-card .form-spiaggia h3 {
+  font-size: 0.9375rem;
+}
+
+.popup-card input[type='text'],
+.popup-card input[type='password'] {
+  padding: 5px 8px;
+}
+
+/* Con mouse e tastiera i campi possono essere più piccoli; sui telefoni restano a 16px
+   per evitare lo zoom automatico di iPhone. */
+@media (hover: hover) and (pointer: fine) {
+  .popup-card input[type='text'],
+  .popup-card input[type='password'] {
+    font-size: 0.875rem;
+  }
 }
 
 .fascia {
@@ -236,6 +345,12 @@ body {
 .popup-card .leaflet-popup-close-button {
   z-index: 1;
 }
+
+.popup-card:has(.fascia-ottima) .leaflet-popup-close-button { color: var(--stato-ottima-testo) !important; }
+.popup-card:has(.fascia-attenzione) .leaflet-popup-close-button { color: var(--stato-attenzione-testo) !important; }
+.popup-card:has(.fascia-sconsigliata) .leaflet-popup-close-button { color: var(--stato-sconsigliata-testo) !important; }
+.popup-card:has(.fascia-sconosciuto) .leaflet-popup-close-button { color: var(--stato-sconosciuto-testo) !important; }
+.popup-card:has(.fascia-nuova) .leaflet-popup-close-button { color: var(--accento-testo) !important; }
 
 .fascia svg {
   flex: none;
@@ -473,6 +588,18 @@ input[type='password'] {
   flex: 1;
 }
 
+/* Etichetta e campo sulla stessa riga: la conferma occupa meno spazio in altezza. */
+.conferma-rimozione .riga-password {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.conferma-rimozione .riga-password input {
+  flex: 1;
+  min-width: 0;
+}
+
 /* ---------- Telefono ---------- */
 @media (max-width: 600px) {
   .intestazione h1 {
@@ -490,6 +617,11 @@ input[type='password'] {
     min-height: 0;
   }
 
+  /* Intestazione più bassa (48px) e niente margine attorno alla mappa. */
+  .popup-card {
+    --popup-altezza-max: max(260px, calc(100dvh - 175px));
+  }
+
   .suggerimento-mappa {
     white-space: normal;
     width: max-content;
@@ -501,5 +633,235 @@ input[type='password'] {
 @media (prefers-reduced-motion: reduce) {
   .freccia-vento {
     transition: none;
+  }
+}
+
+/* ---------- Pulsante secondario e testo solo per lettori di schermo ---------- */
+.pulsante-secondario {
+  background: transparent;
+  color: var(--accento-sfondo);
+  border: 2px solid var(--accento-sfondo);
+  font-weight: 600;
+}
+
+.sr-solo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Scheda di dettaglio ---------- */
+/* Desktop: pannello laterale a destra sopra la mappa. */
+.scheda {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1100; /* sopra i controlli di Leaflet (1000) */
+  width: min(440px, 100vw);
+  display: flex;
+  flex-direction: column;
+  background: var(--card-sfondo);
+  color: var(--card-testo);
+  box-shadow: -4px 0 18px rgba(0, 0, 0, 0.3);
+  font-size: 0.9375rem;
+}
+
+.scheda-testa {
+  position: relative;
+  flex: none;
+}
+
+.scheda-testa .fascia {
+  padding: 14px 56px 14px 16px;
+  font-size: 1rem;
+}
+
+.pulsante-chiudi {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 44px;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+/* La X prende il colore del testo della fascia sottostante. */
+.scheda-testa:has(.fascia-ottima) .pulsante-chiudi { color: var(--stato-ottima-testo); }
+.scheda-testa:has(.fascia-attenzione) .pulsante-chiudi { color: var(--stato-attenzione-testo); }
+.scheda-testa:has(.fascia-sconsigliata) .pulsante-chiudi { color: var(--stato-sconsigliata-testo); }
+.scheda-testa:has(.fascia-sconosciuto) .pulsante-chiudi { color: var(--stato-sconosciuto-testo); }
+
+.scheda-corpo {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 18px;
+  padding: 16px 16px 24px;
+}
+
+.scheda-corpo .card-intestazione h2 {
+  font-size: 1.4rem;
+}
+
+.sezione {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sezione h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  border-bottom: 1px solid var(--bordo);
+  padding-bottom: 4px;
+}
+
+.scheda p {
+  margin: 0;
+}
+
+.riquadri-dettaglio {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.riquadri-dettaglio .riquadro-largo {
+  grid-column: 1 / -1;
+}
+
+/* Previsioni giorno per giorno */
+.riepilogo-migliore {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 2px solid var(--accento-sfondo);
+  background: var(--riquadro-sfondo);
+}
+
+.riepilogo-nessuno {
+  border-color: var(--bordo);
+}
+
+.giorni {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.giorno {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--riquadro-sfondo);
+  border: 2px solid transparent;
+}
+
+.giorno-migliore {
+  border-color: var(--accento-sfondo);
+}
+
+.giorno-intestazione {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.giorno-nome strong {
+  font-size: 1rem;
+}
+
+.badge-migliore {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--accento-sfondo);
+  color: var(--accento-testo);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.giorno-dati {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.icona-giorno {
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.giorno-temperature strong {
+  font-size: 1.15rem;
+}
+
+.giorno-vento {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+}
+
+.giorno-pioggia {
+  white-space: nowrap;
+}
+
+.chip-stato {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  align-self: flex-start;
+}
+
+.chip-stato svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.chip-stato .motivi {
+  font-weight: 400;
+}
+
+.chip-ottima { background: var(--stato-ottima-sfondo); color: var(--stato-ottima-testo); }
+.chip-attenzione { background: var(--stato-attenzione-sfondo); color: var(--stato-attenzione-testo); }
+.chip-sconsigliata { background: var(--stato-sconsigliata-sfondo); color: var(--stato-sconsigliata-testo); }
+.chip-sconosciuto { background: var(--stato-sconosciuto-sfondo); color: var(--stato-sconosciuto-testo); }
+
+.nota {
+  color: var(--card-testo-secondario);
+  font-size: 0.875rem;
+}
+
+/* Telefono: scheda a tutto schermo. */
+@media (max-width: 600px) {
+  .scheda {
+    width: 100%;
+    left: 0;
+    box-shadow: none;
+  }
+
+  .riquadri-dettaglio {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .giorno-dati {
+    gap: 8px;
   }
 }

@@ -91,10 +91,15 @@ test('dato vecchio: mostra l\'avviso', () => {
   expect(screen.getByText('Il servizio meteo non risponde.')).toHaveClass('avviso');
 });
 
-test('Modifica in evidenza, Rimuovi meno in evidenza', () => {
-  mostra();
-  expect(screen.getByRole('button', { name: 'Modifica' })).toHaveClass('pulsante-primario');
+test('Dettagli in evidenza, poi Modifica, Rimuovi meno in evidenza', () => {
+  const onDettagli = vi.fn();
+  mostra(METEO_BELLO, SPIAGGIA, { onDettagli });
+  expect(screen.getByRole('button', { name: 'Dettagli' })).toHaveClass('pulsante-primario');
+  expect(screen.getByRole('button', { name: 'Modifica' })).toHaveClass('pulsante-secondario');
   expect(screen.getByRole('button', { name: 'Rimuovi' })).toHaveClass('pulsante-testo');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Dettagli' }));
+  expect(onDettagli).toHaveBeenCalledWith(SPIAGGIA._id);
 });
 
 test('Modifica: salva con PATCH e la password, poi torna alla vista', async () => {
