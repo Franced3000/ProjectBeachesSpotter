@@ -110,7 +110,13 @@ export default function AggiuntaSpiaggia({ onAggiungi }) {
       bubblingMouseEvents={false}
       eventHandlers={{ popupclose: () => setPosizione(null) }}
     >
-      <Popup className="popup-card" maxWidth={320} minWidth={260} autoPanPadding={[16, 16]}>
+      <Popup
+        className="popup-card"
+        maxWidth={320}
+        minWidth={260}
+        autoPanPadding={[16, 16]}
+        autoPanPaddingTopLeft={[16, 84]} // spazio per i pulsanti dello zoom (come in App.jsx)
+      >
         <article className="card" aria-label="Nuova spiaggia">
           <div className="fascia fascia-nuova">
             <span aria-hidden="true">＋</span>

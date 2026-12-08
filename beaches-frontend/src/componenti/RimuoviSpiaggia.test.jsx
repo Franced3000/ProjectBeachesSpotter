@@ -88,3 +88,16 @@ test('spiaggia già cancellata (404): viene tolta comunque dalla mappa', async (
 
   await waitFor(() => expect(onRimossa).toHaveBeenCalledWith(spiaggia._id));
 });
+
+test('aperta la conferma, la card scorre fino ai pulsanti e il cursore va sulla password', () => {
+  render(
+    <div className="card-corpo" data-testid="corpo">
+      <RimuoviSpiaggia beach={spiaggia} onRimossa={vi.fn()} />
+    </div>
+  );
+  const corpo = screen.getByTestId('corpo');
+  Object.defineProperty(corpo, 'scrollHeight', { value: 500 });
+  fireEvent.click(screen.getByRole('button', { name: 'Rimuovi' }));
+  expect(screen.getByLabelText(/password/i)).toHaveFocus();
+  expect(corpo.scrollTop).toBe(500);
+});

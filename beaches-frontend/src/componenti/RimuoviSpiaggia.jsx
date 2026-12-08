@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cancellaSpiaggia, messaggioErrore, passwordRicordata, ricordaPassword, dimenticaPassword } from '../api';
 
 // Pulsante "Rimuovi" (poco in evidenza) con conferma dentro la card: niente finestre del browser.
@@ -7,6 +7,18 @@ export default function RimuoviSpiaggia({ beach, onRimossa, onConfermaAperta }) 
   const [password, setPassword] = useState(passwordRicordata);
   const [errore, setErrore] = useState('');
   const [invio, setInvio] = useState(false);
+  const modulo = useRef(null);
+
+  // Aperta la conferma: la card scorre fino ai pulsanti (sugli schermi piccoli resterebbero
+  // sotto il bordo) e il cursore va nel campo password. Niente scrollIntoView/focus semplice:
+  // farebbero scorrere anche il contenitore della mappa, che deve restare fermo.
+  useEffect(() => {
+    if (!conferma || !modulo.current) return;
+    const corpo = modulo.current.closest('.card-corpo');
+    if (corpo) corpo.scrollTop = corpo.scrollHeight;
+    const campo = modulo.current.querySelector('input');
+    if (campo) campo.focus({ preventScroll: true });
+  }, [conferma]);
 
   const apri = (valore) => {
     setConferma(valore);
@@ -40,11 +52,11 @@ export default function RimuoviSpiaggia({ beach, onRimossa, onConfermaAperta }) 
   };
 
   return (
-    <form className="conferma-rimozione" onSubmit={rimuovi}>
+    <form ref={modulo} className="conferma-rimozione" onSubmit={rimuovi}>
       <p>
-        Rimuovere <strong>«{beach.name}»</strong>? L&apos;operazione non si può annullare.
+        Rimuovere per sempre <strong>«{beach.name}»</strong>?
       </p>
-      <label>
+      <label className="riga-password">
         Password
         <input
           type="password"
