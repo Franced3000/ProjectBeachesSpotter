@@ -231,11 +231,12 @@ body {
   margin: 0;
 }
 
-/* La card non supera lo spazio della mappa: altezza dello schermo meno intestazione (90px),
-   margine per lo zoom (84px), margine in basso (16px) e punta del popup (circa 25px).
+/* La card non supera lo spazio della mappa: altezza dello schermo meno intestazione (58px),
+   margine sotto la mappa (16px), margine per lo zoom (84px), margine in basso (16px), punta
+   del popup (circa 22px) e qualche pixel di scorta: 200px in tutto (misurati in Edge).
    Se il contenuto è di più scorre il corpo, mentre la fascia di stato resta visibile. */
 .popup-card {
-  --popup-altezza-max: max(260px, calc(100dvh - 215px));
+  --popup-altezza-max: max(260px, calc(100dvh - 200px));
 }
 
 .popup-card .card {
@@ -1169,4 +1170,27 @@ input[type='password'] {
 .card .pulsante-indicazioni:hover {
   background: var(--accento-sfondo);
   color: var(--accento-testo);
+}
+
+/* Nella card del popup località e badge Bandiera Blu stanno sulla stessa riga (se c'è spazio):
+   una riga in meno, così anche le card con il badge non scorrono. */
+.popup-card .card-intestazione {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 2px;
+}
+
+.popup-card .card-intestazione .riga-titolo {
+  flex-basis: 100%;
+}
+
+.popup-card .card-intestazione .badge-blu {
+  margin-top: 0;
+}
+
+/* Con la conferma di rimozione aperta "Aggiornato X min fa" non serve: lascia spazio ai pulsanti. */
+.popup-card .card-corpo:has(.conferma-rimozione) .aggiornato {
+  display: none;
 }
