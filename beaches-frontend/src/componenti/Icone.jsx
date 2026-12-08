@@ -71,3 +71,20 @@ export function IconaStella({ piena, dimensione = 24 }) {
     </svg>
   );
 }
+
+// Cartello delle indicazioni: rombo con freccia che svolta a destra.
+export function IconaIndicazioni({ dimensione = 22 }) {
+  return (
+    <svg width={dimensione} height={dimensione} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M12 2.2l9.8 9.8-9.8 9.8L2.2 12 12 2.2z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path d="M8.5 15.5v-3.2a1.6 1.6 0 0 1 1.6-1.6h5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+      <path d="M13.2 8.2l2.6 2.5-2.6 2.5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}

@@ -9,6 +9,7 @@ import { previsioniSpiaggia, messaggioErrore } from '../api';
 import { IconaStato, FrecciaVento } from './Icone';
 import { FasciaStato } from './CardSpiaggia';
 import PulsantePreferito from './PulsantePreferito';
+import LinkIndicazioni from './LinkIndicazioni';
 
 const gradi = (t) => (typeof t === 'number' ? `${Math.round(t)}°` : '–');
 const kmh = (v) => (typeof v === 'number' ? Math.round(v) : '–');
@@ -242,6 +243,7 @@ export default function SchedaDettaglio({ beach, datiMeteo, onChiudi, preferita 
               <span aria-hidden="true">⚑</span> Bandiera Blu{beach.bandiera_blu_anno ? ` ${beach.bandiera_blu_anno}` : ''}
             </span>
           )}
+          <LinkIndicazioni beach={beach} variante="pulsante" />
         </header>
         <MeteoAttuale dati={datiMeteo} />
         <Previsioni beachId={beach._id} />

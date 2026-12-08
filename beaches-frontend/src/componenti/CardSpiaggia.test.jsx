@@ -146,3 +146,17 @@ test('stellina accanto al nome: aggiunge o toglie dai preferiti', () => {
   );
   expect(screen.getByRole('button', { name: 'Togli «Cala Rossa» dai preferiti' })).toHaveClass('attivo');
 });
+
+test('icona "Indicazioni" accanto al nome: Google Maps in una nuova scheda', () => {
+  mostra(METEO_BELLO, { ...SPIAGGIA, latitude: 37.92, longitude: 12.36 });
+  const link = screen.getByRole('link', { name: 'Indicazioni per «Cala Rossa» su Google Maps (si apre in una nuova scheda)' });
+  expect(link).toHaveAttribute('href', 'https://www.google.com/maps/dir/?api=1&destination=37.92%2C12.36');
+  expect(link).toHaveAttribute('target', '_blank');
+  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(link.closest('.riga-titolo')).not.toBeNull();
+});
+
+test('senza coordinate niente icona delle indicazioni', () => {
+  mostra(METEO_BELLO, SPIAGGIA);
+  expect(screen.queryByRole('link', { name: /Indicazioni/ })).toBeNull();
+});

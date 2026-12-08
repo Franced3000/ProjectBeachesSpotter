@@ -1122,3 +1122,51 @@ input[type='password'] {
     display: none;
   }
 }
+
+/* ---------- Indicazioni su Google Maps ---------- */
+/* Nella card: icona accanto alla stellina, nello stesso spazio della riga del titolo. */
+.azioni-titolo {
+  flex: none;
+  display: flex;
+  margin: -10px -8px -10px 0;
+}
+
+.riga-titolo .azioni-titolo .pulsante-preferito {
+  margin: 0;
+}
+
+/* .card davanti: leaflet.css colora tutti i link dentro la mappa. */
+.card .link-indicazioni {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  min-height: 40px;
+  border-radius: 8px;
+  color: var(--accento-sfondo);
+}
+
+.card .link-indicazioni:hover {
+  background: var(--riquadro-sfondo);
+}
+
+/* Nella scheda di dettaglio: pulsante con la scritta, stile come "Modifica". */
+.card .pulsante-indicazioni {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 2px solid var(--accento-sfondo);
+  border-radius: 8px;
+  color: var(--accento-sfondo);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.card .pulsante-indicazioni:hover {
+  background: var(--accento-sfondo);
+  color: var(--accento-testo);
+}

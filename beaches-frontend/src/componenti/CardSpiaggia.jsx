@@ -7,6 +7,7 @@ import { IconaStato, FrecciaVento } from './Icone';
 import FormSpiaggia from './FormSpiaggia';
 import RimuoviSpiaggia from './RimuoviSpiaggia';
 import PulsantePreferito from './PulsantePreferito';
+import LinkIndicazioni from './LinkIndicazioni';
 
 const gradi = (t) => (typeof t === 'number' ? `${Math.round(t)}°` : '–');
 
@@ -114,9 +115,12 @@ export default function CardSpiaggia({
         <header className="card-intestazione">
           <div className="riga-titolo">
             <h2>{beach.name}</h2>
-            {onAlternaPreferito && (
-              <PulsantePreferito nome={beach.name} preferita={preferita} onAlterna={() => onAlternaPreferito(beach._id)} />
-            )}
+            <span className="azioni-titolo">
+              <LinkIndicazioni beach={beach} />
+              {onAlternaPreferito && (
+                <PulsantePreferito nome={beach.name} preferita={preferita} onAlterna={() => onAlternaPreferito(beach._id)} />
+              )}
+            </span>
           </div>
           <p className="testo-secondario">{beach.location}</p>
           {beach.bandiera_blu && (

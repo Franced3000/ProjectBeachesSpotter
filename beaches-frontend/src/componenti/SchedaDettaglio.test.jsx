@@ -152,3 +152,14 @@ test('riaprendo la scheda entro 10 minuti non rifà la richiesta', async () => {
   await screen.findAllByRole('list');
   expect(axios.get).toHaveBeenCalledTimes(1);
 });
+
+test('pulsante "Indicazioni su Google Maps" sotto il nome della spiaggia', async () => {
+  axios.get.mockResolvedValue({ data: { origine: 'cache', aggiornatoIl: new Date().toISOString(), previsioni: { fusoOrarioSec: 0, giorni: [] } } });
+  render(<SchedaDettaglio beach={{ ...SPIAGGIA, latitude: 38.1759, longitude: 12.7347 }} datiMeteo={METEO} onChiudi={vi.fn()} />);
+  const link = screen.getByRole('link', { name: 'Indicazioni per «San Vito» su Google Maps (si apre in una nuova scheda)' });
+  expect(link).toHaveTextContent('Indicazioni su Google Maps');
+  expect(link).toHaveClass('pulsante-indicazioni');
+  expect(link).toHaveAttribute('href', 'https://www.google.com/maps/dir/?api=1&destination=38.1759%2C12.7347');
+  expect(link).toHaveAttribute('target', '_blank');
+  await screen.findByText('Nessuna previsione disponibile.');
+});
