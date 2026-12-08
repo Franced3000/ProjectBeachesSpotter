@@ -152,3 +152,46 @@ button:disabled {
   background-color: #8aaed6;
   cursor: wait;
 }
+
+/* Rimozione di una spiaggia */
+.pulsante-secondario {
+  background-color: #e9ecef;
+  color: #333;
+  margin-top: 8px;
+}
+
+.pulsante-secondario:hover {
+  background-color: #d6d9dc;
+}
+
+.pulsante-pericolo {
+  background-color: #c62828;
+}
+
+.pulsante-pericolo:hover {
+  background-color: #a31515;
+}
+
+.pulsante-pericolo:disabled {
+  background-color: #e0a0a0;
+}
+
+.conferma-rimozione {
+  border-top: 1px solid #ddd;
+  margin-top: 8px;
+  padding-top: 8px;
+}
+
+.conferma-rimozione p {
+  margin: 0;
+}
+
+.pulsanti {
+  display: flex;
+  gap: 8px;
+}
+
+.pulsanti button {
+  flex: 1;
+  margin-top: 0;
+}

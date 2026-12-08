@@ -40,6 +40,19 @@ export async function aggiungiSpiaggia(spiaggia, password) {
   return risposta.data;
 }
 
+export async function cancellaSpiaggia(id, password) {
+  await axios.delete(`${API_URL}/beaches/${encodeURIComponent(id)}`, {
+    headers: { Authorization: `Bearer ${password}` },
+  });
+  cacheMeteo.delete(id);
+}
+
+// Password per le modifiche: ricordata solo fino alla chiusura della scheda (sessionStorage).
+const CHIAVE_PASSWORD = 'beachSpotter.password';
+export const passwordRicordata = () => sessionStorage.getItem(CHIAVE_PASSWORD) || '';
+export const ricordaPassword = (password) => sessionStorage.setItem(CHIAVE_PASSWORD, password);
+export const dimenticaPassword = () => sessionStorage.removeItem(CHIAVE_PASSWORD);
+
 // Errore di axios -> messaggio leggibile per l'utente.
 export function messaggioErrore(errore) {
   const dati = errore && errore.response && errore.response.data;
