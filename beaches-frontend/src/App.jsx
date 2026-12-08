@@ -13,6 +13,7 @@ import AggiuntaSpiaggia from './componenti/AggiuntaSpiaggia';
 import AdattaPopup from './componenti/AdattaPopup';
 import SchedaDettaglio from './componenti/SchedaDettaglio';
 import ElencoPreferiti from './componenti/ElencoPreferiti';
+import GruppoMarker from './componenti/GruppoMarker';
 import { IconaStella } from './componenti/Icone';
 import { usePreferiti } from './logica/preferiti';
 import './index.css';
@@ -55,6 +56,24 @@ const statoDi = (dati) => valutaSpiaggia(dati && !dati.errore ? dati.meteo : nul
 // Zoom minimo quando si va su una spiaggia scelta dai preferiti.
 export const ZOOM_SPIAGGIA = 11;
 
+// Filtro "Solo Bandiera Blu", ricordato dal browser come i preferiti.
+export const CHIAVE_FILTRO_BANDIERA_BLU = 'beach-spotter-solo-bandiera-blu';
+const leggiFiltro = () => {
+  try {
+    return localStorage.getItem(CHIAVE_FILTRO_BANDIERA_BLU) === 'si';
+  } catch {
+    return false;
+  }
+};
+const salvaFiltro = (attivo) => {
+  try {
+    if (attivo) localStorage.setItem(CHIAVE_FILTRO_BANDIERA_BLU, 'si');
+    else localStorage.removeItem(CHIAVE_FILTRO_BANDIERA_BLU);
+  } catch {
+    // Navigazione privata o spazio pieno: il filtro vale solo finché la pagina è aperta.
+  }
+};
+
 const menoMovimento = () =>
   typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -65,10 +84,13 @@ export default function App() {
   const [erroreMeteo, setErroreMeteo] = useState('');
   const [dettaglioId, setDettaglioId] = useState(null); // spiaggia aperta nella scheda di dettaglio
   const [pannelloPreferiti, setPannelloPreferiti] = useState(false);
+  const [soloBandieraBlu, setSoloBandieraBlu] = useState(leggiFiltro);
+  const [daMostrare, setDaMostrare] = useState(null); // spiaggia scelta dai preferiti, da raggiungere sulla mappa
   const { preferiti, alterna: alternaPreferito, togli: togliPreferito, tieniSolo } = usePreferiti();
   const meteoCaricatoIl = useRef(0);
   const mappaRef = useRef(null);
   const markerRef = useRef(new Map()); // id spiaggia -> marker di Leaflet
+  const gruppoRef = useRef(null); // gruppo che raggruppa i marker vicini
   const pulsantePreferitiRef = useRef(null);
 
   const caricaMeteo = useCallback(async () => {
@@ -139,23 +161,51 @@ export default function App() {
   };
   const chiudiPannello = useCallback(() => setPannelloPreferiti(false), []);
 
-  // Scelta una spiaggia dall'elenco: la mappa si sposta lì e si apre la sua card.
-  const mostraSuMappa = useCallback((id) => {
-    setPannelloPreferiti(false);
-    setDettaglioId(null);
+  // Scelta una spiaggia dall'elenco: la mappa si sposta lì e si apre la sua card. Se il filtro
+  // la nasconde, il filtro si spegne; il viaggio parte appena il suo marker è sulla mappa.
+  const mostraSuMappa = useCallback(
+    (id) => {
+      setPannelloPreferiti(false);
+      setDettaglioId(null);
+      const spiaggia = beaches.find((b) => b._id === id);
+      if (soloBandieraBlu && spiaggia && !spiaggia.bandiera_blu) {
+        setSoloBandieraBlu(false);
+        salvaFiltro(false);
+      }
+      setDaMostrare(id);
+    },
+    [beaches, soloBandieraBlu]
+  );
+
+  useEffect(() => {
+    if (!daMostrare) return;
     const mappa = mappaRef.current;
-    const marker = markerRef.current.get(id);
-    if (!mappa || !marker) return;
+    const marker = markerRef.current.get(daMostrare);
+    if (!mappa || !marker) return; // il marker arriva al prossimo render
+    setDaMostrare(null);
+    const gruppo = gruppoRef.current;
+    // Dentro un gruppo il marker non è sulla mappa: il gruppo si apre fino a mostrarlo.
+    const apri = () => {
+      if (gruppo && gruppo.getVisibleParent(marker) !== marker) gruppo.zoomToShowLayer(marker, () => marker.openPopup());
+      else marker.openPopup();
+    };
     const zoom = Math.max(mappa.getZoom(), ZOOM_SPIAGGIA);
     mappa.closePopup();
     if (menoMovimento()) {
       mappa.setView(marker.getLatLng(), zoom, { animate: false });
-      marker.openPopup();
+      apri();
       return;
     }
-    mappa.once('moveend', () => marker.openPopup());
+    mappa.once('moveend', apri);
     mappa.flyTo(marker.getLatLng(), zoom, { duration: 0.8 });
-  }, []);
+  }, [daMostrare, soloBandieraBlu, beaches]);
+
+  const alternaFiltro = () => {
+    const attivo = !soloBandieraBlu;
+    setSoloBandieraBlu(attivo);
+    salvaFiltro(attivo);
+  };
+  const spiaggeVisibili = soloBandieraBlu ? beaches.filter((b) => b.bandiera_blu) : beaches;
 
   const spiaggePreferite = beaches.filter((b) => preferiti.includes(b._id));
 
@@ -175,6 +225,17 @@ export default function App() {
   return (
     <div className="pagina">
       <header className="intestazione">
+        <button
+          type="button"
+          className="pulsante-filtro"
+          aria-pressed={soloBandieraBlu}
+          aria-label="Solo Bandiera Blu"
+          title={soloBandieraBlu ? 'Mostra tutte le spiagge' : 'Mostra solo le spiagge Bandiera Blu'}
+          onClick={alternaFiltro}
+        >
+          <span aria-hidden="true">⚑</span>
+          <span className="etichetta-filtro">Solo Bandiera Blu</span>
+        </button>
         <h1>Beach Spotter</h1>
         <button
           ref={pulsantePreferitiRef}
@@ -206,7 +267,8 @@ export default function App() {
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             attribution="&copy; OpenStreetMap contributors"
           />
-          {beaches.map((beach) => {
+          <GruppoMarker ref={gruppoRef}>
+          {spiaggeVisibili.map((beach) => {
             const dati = meteo[beach._id];
             const stato = statoDi(dati);
             const preferita = preferiti.includes(beach._id);
@@ -243,6 +305,7 @@ export default function App() {
               </Marker>
             );
           })}
+          </GruppoMarker>
           <AggiuntaSpiaggia onAggiungi={aggiungi} />
           <AdattaPopup />
         </MapContainer>

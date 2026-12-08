@@ -2,7 +2,7 @@ import { render, screen, waitFor, fireEvent, within } from '@testing-library/rea
 import { StrictMode } from 'react';
 import { vi, test, expect, beforeEach, describe } from 'vitest';
 import axios from 'axios';
-import App from './App';
+import App, { CHIAVE_FILTRO_BANDIERA_BLU } from './App';
 import { suMappaVuota, doppioClicDaMouse } from './componenti/AggiuntaSpiaggia';
 import { CHIAVE_PREFERITI } from './logica/preferiti';
 
@@ -228,4 +228,77 @@ test('il titolo del marker si aggiorna quando il meteo arriva dopo le spiagge', 
   await waitFor(() =>
     expect(container.querySelector('.marker-stato').getAttribute('title')).toBe('Cala Test: Sconsigliata oggi')
   );
+});
+
+describe('Bandiere Blu e gruppi di marker', () => {
+  const BB = { _id: 'eeeeeeeeeeeeeeeeeeeeeeee', name: 'Mazzeo', location: 'Taormina', bandiera_blu: true, bandiera_blu_anno: 2026, latitude: 37.8735, longitude: 15.303 };
+  const NORMALE = { _id: 'ffffffffffffffffffffffff', name: 'Cala Rossa', location: 'Favignana', bandiera_blu: false, latitude: 37.92, longitude: 12.36 };
+  const VICINA = { _id: '111111111111111111111111', name: 'Letojanni Centro', location: 'Letojanni', bandiera_blu: true, bandiera_blu_anno: 2026, latitude: 37.8797, longitude: 15.3077 };
+
+  beforeEach(() => localStorage.clear());
+
+  test('"Solo Bandiera Blu" nasconde le altre spiagge e il browser lo ricorda', async () => {
+    rispondi({ spiagge: [BB, NORMALE] });
+    const { container, unmount } = render(<App />);
+    await waitFor(() => expect(container.querySelectorAll('.marker-stato')).toHaveLength(2));
+
+    const filtro = screen.getByRole('button', { name: 'Solo Bandiera Blu' });
+    expect(filtro).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(filtro);
+    expect(filtro).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(container.querySelectorAll('.marker-stato')).toHaveLength(1));
+    expect(container.querySelector('.marker-stato').title).toMatch(/^Mazzeo/);
+    expect(localStorage.getItem(CHIAVE_FILTRO_BANDIERA_BLU)).toBe('si');
+
+    unmount();
+    const secondo = render(<App />);
+    await waitFor(() => expect(secondo.container.querySelectorAll('.marker-stato')).toHaveLength(1));
+    expect(screen.getByRole('button', { name: 'Solo Bandiera Blu' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test("il badge mostra l'anno dell'elenco ufficiale", async () => {
+    rispondi({ spiagge: [BB] });
+    const { container } = render(<App />);
+    await waitFor(() => expect(container.querySelector('.marker-stato')).not.toBeNull());
+    fireEvent.click(container.querySelector('.marker-stato'));
+    expect(await screen.findByText('Bandiera Blu 2026', { exact: false })).toHaveClass('badge-blu');
+  });
+
+  test('da lontano le spiagge vicine diventano un cerchio con il numero', async () => {
+    rispondi({ spiagge: [BB, VICINA, NORMALE] });
+    const { container } = render(<App />);
+    await waitFor(() => expect(container.querySelector('.gruppo-marker')).not.toBeNull());
+    const gruppo = container.querySelector('.gruppo-marker');
+    expect(gruppo.textContent).toContain('2');
+    expect(gruppo.querySelector('.sr-solo').textContent).toBe('2 spiagge: clic per avvicinarti');
+    expect(container.querySelectorAll('.marker-stato')).toHaveLength(1); // Cala Rossa, lontana, resta da sola
+  });
+
+  test('una preferita nascosta dal filtro: scegliendola il filtro si spegne e si apre la sua card', async () => {
+    localStorage.setItem(CHIAVE_PREFERITI, JSON.stringify([NORMALE._id]));
+    localStorage.setItem(CHIAVE_FILTRO_BANDIERA_BLU, 'si');
+    rispondi({ spiagge: [BB, NORMALE] });
+    const { container } = render(<App />);
+    await waitFor(() => expect(container.querySelectorAll('.marker-stato')).toHaveLength(1));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preferiti (1)' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Cala Rossa, Favignana/ }));
+
+    expect(screen.getByRole('button', { name: 'Solo Bandiera Blu' })).toHaveAttribute('aria-pressed', 'false');
+    await waitFor(() => expect(container.querySelector('.leaflet-popup')).not.toBeNull(), { timeout: 3000 });
+    expect(within(container.querySelector('.leaflet-popup')).getByRole('heading', { name: 'Cala Rossa' })).toBeInTheDocument();
+  });
+
+  test('una preferita dentro un gruppo: il gruppo si apre e si apre la sua card', async () => {
+    localStorage.setItem(CHIAVE_PREFERITI, JSON.stringify([VICINA._id]));
+    rispondi({ spiagge: [BB, VICINA, NORMALE] });
+    const { container } = render(<App />);
+    await waitFor(() => expect(container.querySelector('.gruppo-marker')).not.toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preferiti (1)' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Letojanni Centro, Letojanni/ }));
+
+    await waitFor(() => expect(container.querySelector('.leaflet-popup')).not.toBeNull(), { timeout: 4000 });
+    expect(within(container.querySelector('.leaflet-popup')).getByRole('heading', { name: 'Letojanni Centro' })).toBeInTheDocument();
+  });
 });

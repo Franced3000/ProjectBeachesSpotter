@@ -121,7 +121,7 @@ export default function CardSpiaggia({
           <p className="testo-secondario">{beach.location}</p>
           {beach.bandiera_blu && (
             <span className="badge-blu">
-              <span aria-hidden="true">⚑</span> Bandiera Blu
+              <span aria-hidden="true">⚑</span> Bandiera Blu{beach.bandiera_blu_anno ? ` ${beach.bandiera_blu_anno}` : ''}
             </span>
           )}
         </header>

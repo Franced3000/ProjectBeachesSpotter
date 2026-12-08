@@ -1070,3 +1070,55 @@ input[type='password'] {
     border-radius: 0 0 14px 14px;
   }
 }
+
+/* ---------- Bandiere Blu: filtro e gruppi di marker ---------- */
+.pulsante-filtro {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: var(--card-sfondo);
+  color: var(--badge-blu-sfondo);
+  border: 2px solid var(--badge-blu-sfondo);
+  font-weight: 600;
+}
+
+/* Filtro attivo: pieno, come il badge Bandiera Blu. */
+.pulsante-filtro[aria-pressed='true'] {
+  background: var(--badge-blu-sfondo);
+  color: var(--badge-blu-testo);
+}
+
+/* Cerchio con il numero di spiagge vicine (da lontano). Selettore doppio: leaflet.css dà a
+   ogni .leaflet-marker-icon display: block. */
+.leaflet-marker-icon.gruppo-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--accento-sfondo);
+  color: var(--accento-testo);
+  border: 3px solid var(--card-sfondo);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+
+.gruppo-numero {
+  font: 700 1rem/1 system-ui, sans-serif;
+}
+
+@media (max-width: 600px) {
+  .pulsante-filtro {
+    left: 8px;
+    padding: 4px 10px;
+  }
+
+  /* Sul telefono solo la bandierina: la scritta resta per i lettori di schermo (aria-label). */
+  .etichetta-filtro {
+    display: none;
+  }
+}

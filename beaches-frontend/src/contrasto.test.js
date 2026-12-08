@@ -47,6 +47,8 @@ const COPPIE = [
   ['stella', 'card-sfondo', 3], // stella dei preferiti
   ['stella', 'riquadro-sfondo', 3],
   ['stella', 'pagina-sfondo', 3], // nel pulsante in alto
+  ['badge-blu-sfondo', 'card-sfondo', 4.5], // testo del filtro Bandiera Blu spento
+  ['accento-testo', 'accento-sfondo', 4.5], // numero dei gruppi di marker
 ];
 
 for (const [nome, tema] of [['chiara', chiaro], ['scura', scuro]]) {
