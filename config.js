@@ -29,7 +29,7 @@ function leggiOrigini(testo, { produzione }) {
   return { origini, errori };
 }
 
-// TRUST_PROXY: numero di proxy davanti al server (su Render di solito 1). Solo un intero da 1 a 5:
+// TRUST_PROXY: numero di proxy davanti al server (su Render 3, misurato con /ip). Solo un intero da 1 a 5:
 // "true" farebbe credere a qualsiasi X-Forwarded-For e il limite di richieste si aggirerebbe.
 function leggiTrustProxy(testo) {
   if (testo === undefined || testo.trim() === '') return { valore: false, errore: null };
@@ -78,7 +78,7 @@ function creaConfig(env = process.env) {
     avvisi.push(`WRITE_PASSWORD è più corta di ${LUNGHEZZA_MIN_PASSWORD} caratteri: usane una più lunga.`);
   }
   if (produzione && env.RENDER && !config.trustProxy) {
-    avvisi.push('Su Render manca TRUST_PROXY (di solito 1): il limite di richieste vedrebbe l\'IP del proxy, non quello dei visitatori.');
+    avvisi.push('Su Render manca TRUST_PROXY (su Render vale 3): il limite di richieste vedrebbe l\'IP del proxy, non quello dei visitatori.');
   }
 
   return { config, errori, avvisi };

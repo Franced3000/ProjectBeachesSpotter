@@ -1,4 +1,7 @@
 # Beach Spotter
+
+**Sito pubblicato:** https://project-beaches-spotter.vercel.app/ (backend: https://projectbeachesspotter.onrender.com)
+
 ### questa web app permette di monitorare il meteo, il vento e la temperatura nelle spiagge vicino a te o nei tuoi posti preferiti.
 ###### per configurarla avrai bisogno di incollare il link del tuo server MongoDB e la tua chiave di OpenWeather in "example.env", ed infine rinominare il file "example.env" in ".env".
 
@@ -43,12 +46,14 @@ I valori delle variabili si inseriscono solo nei pannelli di Render e Vercel, ma
 | Health Check Path | `/salute` |
 
 Variabili d'ambiente: `NODE_ENV` (= `production`), `DB_MONGO`, `OPEN_WEATHER`, `WRITE_PASSWORD`,
-`FRONTEND_URL`, `TRUST_PROXY`. `PORT` la imposta Render.
+`FRONTEND_URL` (= `https://project-beaches-spotter.vercel.app`), `TRUST_PROXY` (= `3`). `PORT` la imposta Render.
 
 In produzione il server **non parte** se `FRONTEND_URL` manca o non è un'origine `https://` senza percorso,
 se manca `DB_MONGO`, se `TRUST_PROXY` non è un intero da 1 a 5 o se `WRITE_PASSWORD` ha meno di 16 caratteri.
 
-**Verifica di `TRUST_PROXY`:** dopo il primo avvio apri `https://<backend>.onrender.com/ip`: `ip` deve essere
+**Verifica di `TRUST_PROXY`:** su Render davanti al backend ci sono 3 proxy (misurato a dicembre 2026: `/ip` riceve
+3 indirizzi inoltrati e Render aggiunge in fondo, senza togliere quelli inviati dal client), quindi `TRUST_PROXY=3`.
+Per ricontrollare apri `https://<backend>.onrender.com/ip`: `ip` deve essere
 il tuo indirizzo pubblico (non quello di un proxy) e non deve cambiare se si aggiunge un `X-Forwarded-For` inventato:
 `curl -H "X-Forwarded-For: 1.2.3.4" https://<backend>.onrender.com/ip`.
 
