@@ -1,7 +1,6 @@
 const express = require('express');
 const Beach = require('../models/beach');
 const { validaSpiaggia, validaId } = require('../middleware/validazione');
-const { limiteMeteo, limiteScrittura } = require('../middleware/limiti');
 const { ErroreMeteo } = require('../services/meteo');
 const { mappaConLimite } = require('../utils/concorrenza');
 
@@ -14,9 +13,10 @@ const nonTrovata = (res) =>
 // Gli errori non previsti passano a next(): li gestisce il gestore centrale in index.js.
 const asincrono = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
-function creaRouterSpiagge({ servizioMeteo, richiediPassword }) {
+function creaRouterSpiagge({ servizioMeteo, richiediPassword, limiti }) {
   const router = express.Router();
-  const scrittura = [limiteScrittura, richiediPassword];
+  const limiteMeteo = limiti.meteo;
+  const scrittura = [limiti.scrittura, richiediPassword];
 
   // Elenco delle spiagge: solo database, nessuna chiamata a OpenWeather.
   router.get(
