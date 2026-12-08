@@ -1,9 +1,10 @@
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { StrictMode } from 'react';
-import { vi, test, expect, beforeEach } from 'vitest';
+import { vi, test, expect, beforeEach, describe } from 'vitest';
 import axios from 'axios';
 import App from './App';
 import { suMappaVuota, doppioClicDaMouse } from './componenti/AggiuntaSpiaggia';
+import { CHIAVE_PREFERITI } from './logica/preferiti';
 
 // Simula axios: i test non dipendono dal backend acceso.
 vi.mock('axios');
@@ -137,4 +138,94 @@ test.each(['Rimuovi', 'Modifica'])('cliccando "%s" la card resta aperta', async 
   await new Promise((r) => setTimeout(r, 300)); // oltre la dissolvenza di chiusura di Leaflet (200 ms)
   expect(container.querySelector('.leaflet-popup')).not.toBeNull();
   expect(screen.getByLabelText('Password')).toBeInTheDocument(); // conferma o modulo di modifica
+});
+
+describe('preferiti', () => {
+  const ALTRA = { _id: 'cccccccccccccccccccccccc', name: 'Altra Spiaggia', location: 'Altrove', bandiera_blu: false, latitude: 38, longitude: 13 };
+
+  beforeEach(() => localStorage.clear());
+
+  test('la stellina nella card aggiunge la spiaggia: stella sul marker, conteggio e elenco', async () => {
+    rispondi();
+    const { container } = render(<App />);
+    await waitFor(() => expect(container.querySelector('.marker-stato')).not.toBeNull());
+    expect(screen.getByRole('button', { name: 'Preferiti (0)' })).toBeInTheDocument();
+
+    fireEvent.click(container.querySelector('.marker-stato'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Aggiungi «Cala Test» ai preferiti' }));
+
+    expect(JSON.parse(localStorage.getItem(CHIAVE_PREFERITI))).toEqual([SPIAGGIA._id]);
+    expect(container.querySelector('.marker-preferito .stella-marker')).not.toBeNull();
+    expect(container.querySelector('.marker-preferito').getAttribute('title')).toContain('tra i preferiti');
+    expect(container.querySelector('.leaflet-popup')).not.toBeNull(); // la card resta aperta
+    expect(screen.getByRole('button', { name: 'Togli «Cala Test» dai preferiti' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preferiti (1)' }));
+    const pannello = screen.getByRole('dialog', { name: 'Preferiti' });
+    expect(within(pannello).getByText('Cala Test')).toBeInTheDocument();
+  });
+
+  test('i preferiti salvati restano e quelli di spiagge non più esistenti spariscono', async () => {
+    localStorage.setItem(CHIAVE_PREFERITI, JSON.stringify([ALTRA._id, 'dddddddddddddddddddddddd']));
+    rispondi({ spiagge: [SPIAGGIA, ALTRA] });
+    const { container } = render(<App />);
+    await waitFor(() => expect(container.querySelectorAll('.marker-stato')).toHaveLength(2));
+
+    expect(screen.getByRole('button', { name: 'Preferiti (1)' })).toBeInTheDocument();
+    expect(container.querySelectorAll('.marker-preferito')).toHaveLength(1);
+    expect(JSON.parse(localStorage.getItem(CHIAVE_PREFERITI))).toEqual([ALTRA._id]);
+  });
+
+  test("scegliendo una spiaggia dall'elenco si apre la sua card", async () => {
+    localStorage.setItem(CHIAVE_PREFERITI, JSON.stringify([ALTRA._id]));
+    rispondi({ spiagge: [SPIAGGIA, ALTRA] });
+    const { container } = render(<App />);
+    await waitFor(() => expect(container.querySelectorAll('.marker-stato')).toHaveLength(2));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preferiti (1)' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Altra Spiaggia, Altrove/ }));
+
+    expect(screen.queryByRole('dialog', { name: 'Preferiti' })).toBeNull();
+    await waitFor(() => expect(container.querySelector('.leaflet-popup')).not.toBeNull(), { timeout: 3000 });
+    expect(within(container.querySelector('.leaflet-popup')).getByRole('heading', { name: 'Altra Spiaggia' })).toBeInTheDocument();
+  });
+
+  test('rimuovendo una spiaggia esce anche dai preferiti', async () => {
+    localStorage.setItem(CHIAVE_PREFERITI, JSON.stringify([SPIAGGIA._id]));
+    sessionStorage.setItem('beach-spotter-password', 'segreta');
+    rispondi();
+    axios.delete.mockResolvedValue({ data: {} });
+    const { container } = render(<App />);
+    await waitFor(() => expect(container.querySelector('.marker-stato')).not.toBeNull());
+
+    fireEvent.click(container.querySelector('.marker-stato'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Rimuovi' }));
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'segreta' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sì, rimuovi' }));
+
+    await waitFor(() => expect(container.querySelector('.marker-stato')).toBeNull());
+    expect(JSON.parse(localStorage.getItem(CHIAVE_PREFERITI))).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Preferiti (0)' })).toBeInTheDocument();
+  });
+});
+
+test('il titolo del marker si aggiorna quando il meteo arriva dopo le spiagge', async () => {
+  let consegnaMeteo;
+  axios.get.mockImplementation((url) => {
+    if (url === '/api/beaches') return Promise.resolve({ data: [SPIAGGIA] });
+    if (url === '/api/beaches/meteo') return new Promise((r) => (consegnaMeteo = r));
+    return Promise.reject(new Error(`URL inatteso ${url}`));
+  });
+  const { container } = render(<App />);
+  await waitFor(() => expect(container.querySelector('.marker-stato')).not.toBeNull());
+  expect(container.querySelector('.marker-stato').getAttribute('title')).toBe('Cala Test: Meteo non disponibile');
+
+  consegnaMeteo({
+    data: {
+      risultati: [{ spiaggiaId: SPIAGGIA._id, aggiornatoIl: new Date().toISOString(), meteo: { codice: 500, temperatura: 18, vento: { beaufort: 3 } } }],
+    },
+  });
+  await waitFor(() =>
+    expect(container.querySelector('.marker-stato').getAttribute('title')).toBe('Cala Test: Sconsigliata oggi')
+  );
 });

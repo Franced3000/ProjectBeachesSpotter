@@ -56,3 +56,18 @@ export function FrecciaVento({ gradi, dimensione = 28 }) {
     </svg>
   );
 }
+
+// Stella dei preferiti: piena se la spiaggia è tra i preferiti, solo contorno altrimenti.
+export function IconaStella({ piena, dimensione = 24 }) {
+  return (
+    <svg width={dimensione} height={dimensione} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8L12 2.8z"
+        fill={piena ? 'currentColor' : 'none'}
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

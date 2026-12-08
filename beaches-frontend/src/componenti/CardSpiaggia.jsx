@@ -6,6 +6,7 @@ import { modificaSpiaggia } from '../api';
 import { IconaStato, FrecciaVento } from './Icone';
 import FormSpiaggia from './FormSpiaggia';
 import RimuoviSpiaggia from './RimuoviSpiaggia';
+import PulsantePreferito from './PulsantePreferito';
 
 const gradi = (t) => (typeof t === 'number' ? `${Math.round(t)}°` : '–');
 
@@ -92,7 +93,15 @@ function Meteo({ dati, ora }) {
   );
 }
 
-export default function CardSpiaggia({ beach, datiMeteo, onModificata, onRimossa, onDettagli }) {
+export default function CardSpiaggia({
+  beach,
+  datiMeteo,
+  onModificata,
+  onRimossa,
+  onDettagli,
+  preferita = false,
+  onAlternaPreferito,
+}) {
   const ora = useOra();
   const [inModifica, setInModifica] = useState(false);
   const [confermaRimozione, setConfermaRimozione] = useState(false);
@@ -103,7 +112,12 @@ export default function CardSpiaggia({ beach, datiMeteo, onModificata, onRimossa
       <FasciaStato stato={stato} />
       <div className="card-corpo">
         <header className="card-intestazione">
-          <h2>{beach.name}</h2>
+          <div className="riga-titolo">
+            <h2>{beach.name}</h2>
+            {onAlternaPreferito && (
+              <PulsantePreferito nome={beach.name} preferita={preferita} onAlterna={() => onAlternaPreferito(beach._id)} />
+            )}
+          </div>
           <p className="testo-secondario">{beach.location}</p>
           {beach.bandiera_blu && (
             <span className="badge-blu">

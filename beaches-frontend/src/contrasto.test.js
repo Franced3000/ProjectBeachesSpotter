@@ -44,6 +44,9 @@ const COPPIE = [
   ['stato-attenzione-testo', 'stato-attenzione-sfondo', 4.5],
   ['stato-sconsigliata-testo', 'stato-sconsigliata-sfondo', 4.5],
   ['stato-sconosciuto-testo', 'stato-sconosciuto-sfondo', 4.5],
+  ['stella', 'card-sfondo', 3], // stella dei preferiti
+  ['stella', 'riquadro-sfondo', 3],
+  ['stella', 'pagina-sfondo', 3], // nel pulsante in alto
 ];
 
 for (const [nome, tema] of [['chiara', chiaro], ['scura', scuro]]) {

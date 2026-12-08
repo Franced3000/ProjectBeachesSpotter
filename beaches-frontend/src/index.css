@@ -23,6 +23,7 @@
   --badge-blu-sfondo: #0b4f9c;
   --badge-blu-testo: #ffffff;
   --focus: #0b5cad;
+  --stella: #9a6200; /* stella dei preferiti */
 
   /* Stati "spiaggia oggi" (uguali nelle due modalità: hanno già testo e sfondo propri) */
   --stato-ottima-sfondo: #1d7433;
@@ -54,6 +55,7 @@
     --badge-blu-sfondo: #7cb8ff;
     --badge-blu-testo: #0b1a2b;
     --focus: #7cb8ff;
+    --stella: #f2c12e;
   }
 }
 
@@ -90,6 +92,10 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
+}
+
+.intestazione {
+  position: relative;
 }
 
 .intestazione h1 {
@@ -863,5 +869,204 @@ input[type='password'] {
 
   .giorno-dati {
     gap: 8px;
+  }
+}
+
+/* ---------- Preferiti ---------- */
+.pulsante-preferiti {
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: var(--card-sfondo);
+  color: var(--accento-sfondo);
+  border: 2px solid var(--accento-sfondo);
+  font-weight: 600;
+}
+
+.pulsante-preferiti svg {
+  color: var(--stella);
+}
+
+.pulsante-preferiti[aria-expanded='true'] {
+  background: var(--accento-sfondo);
+  color: var(--accento-testo);
+}
+
+.pulsante-preferiti[aria-expanded='true'] svg {
+  color: inherit;
+}
+
+.conteggio-preferiti {
+  min-width: 1.6em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accento-sfondo);
+  color: var(--accento-testo);
+  text-align: center;
+}
+
+.pulsante-preferiti[aria-expanded='true'] .conteggio-preferiti {
+  background: var(--accento-testo);
+  color: var(--accento-sfondo);
+}
+
+/* Nome della spiaggia e stellina sulla stessa riga. */
+.riga-titolo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.riga-titolo .pulsante-preferito,
+.voce-preferito .pulsante-preferito {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  background: transparent;
+  color: var(--card-testo-secondario);
+}
+
+/* Bersaglio comodo senza allargare la testata della card. */
+.riga-titolo .pulsante-preferito {
+  margin: -10px -8px -10px 0;
+}
+
+.pulsante-preferito.attivo,
+.pulsante-preferito:hover {
+  color: var(--stella) !important;
+}
+
+/* Stellina sul marker delle preferite (colori fissi: sta sulla mappa, non sulla card). */
+.stella-marker {
+  position: absolute;
+  top: -7px;
+  right: -9px;
+}
+
+.stella-marker circle {
+  fill: #ffffff;
+  stroke: #1c1f23;
+  stroke-width: 1.2;
+}
+
+.stella-marker path {
+  fill: #9a6200;
+}
+
+/* Pannello con l'elenco: sotto il pulsante, sopra la mappa (i controlli di Leaflet sono a 1000). */
+.pannello-preferiti {
+  position: absolute;
+  top: 8px;
+  right: 26px;
+  z-index: 1050;
+  width: min(340px, calc(100% - 52px));
+  max-height: calc(100% - 40px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--card-sfondo);
+  color: var(--card-testo);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+
+/* Con il pannello aperto il suggerimento del doppio clic gli starebbe sopra. */
+.contenitore-mappa:has(.pannello-preferiti) .suggerimento-mappa {
+  display: none;
+}
+
+.pannello-testa {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 4px 4px 16px;
+  border-bottom: 1px solid var(--bordo);
+}
+
+.pannello-testa h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.pannello-testa .pulsante-chiudi {
+  position: static;
+  transform: none;
+}
+
+.pannello-corpo {
+  min-height: 0;
+  padding: 10px 12px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.elenco-preferiti {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.voce-preferito {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 4px 4px 0 0;
+  border-radius: 10px;
+  background: var(--riquadro-sfondo);
+}
+
+.apri-preferito {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 4px 10px 10px;
+  background: transparent;
+  color: var(--card-testo);
+  text-align: left;
+}
+
+.apri-preferito .chip-stato {
+  margin-top: 4px;
+}
+
+.apri-preferito:hover strong {
+  text-decoration: underline;
+}
+
+@media (max-width: 600px) {
+  .pulsante-preferiti {
+    right: 8px;
+    padding: 4px 8px;
+  }
+
+  /* Sul telefono solo stella e numero: la scritta resta per i lettori di schermo (aria-label). */
+  .etichetta-preferiti {
+    display: none;
+  }
+
+  .pannello-preferiti {
+    top: 0;
+    right: 0;
+    left: 0;
+    width: auto;
+    max-height: 100%;
+    border-radius: 0 0 14px 14px;
   }
 }

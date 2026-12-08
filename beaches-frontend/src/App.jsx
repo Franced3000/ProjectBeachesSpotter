@@ -12,6 +12,9 @@ import CardSpiaggia from './componenti/CardSpiaggia';
 import AggiuntaSpiaggia from './componenti/AggiuntaSpiaggia';
 import AdattaPopup from './componenti/AdattaPopup';
 import SchedaDettaglio from './componenti/SchedaDettaglio';
+import ElencoPreferiti from './componenti/ElencoPreferiti';
+import { IconaStella } from './componenti/Icone';
+import { usePreferiti } from './logica/preferiti';
 import './index.css';
 
 // Icona predefinita di Leaflet (usata per il segnaposto di una nuova spiaggia).
@@ -44,14 +47,29 @@ export const PADDING_POPUP_ALTO_SINISTRA = [16, 84];
 const fermaPropagazione = (e) => L.DomEvent.stopPropagation(e);
 const EVENTI_MARKER = { click: fermaPropagazione, dblclick: fermaPropagazione };
 
+// Testo mostrato passando sul marker.
+const titoloMarker = (beach, stato, preferita) =>
+  `${beach.name}: ${stato.etichetta}${preferita ? ' · tra i preferiti' : ''}`;
+const statoDi = (dati) => valutaSpiaggia(dati && !dati.errore ? dati.meteo : null);
+
+// Zoom minimo quando si va su una spiaggia scelta dai preferiti.
+export const ZOOM_SPIAGGIA = 11;
+
+const menoMovimento = () =>
+  typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 export default function App() {
   const [beaches, setBeaches] = useState([]);
   const [meteo, setMeteo] = useState({}); // id spiaggia -> risultato del backend
   const [erroreElenco, setErroreElenco] = useState('');
   const [erroreMeteo, setErroreMeteo] = useState('');
   const [dettaglioId, setDettaglioId] = useState(null); // spiaggia aperta nella scheda di dettaglio
+  const [pannelloPreferiti, setPannelloPreferiti] = useState(false);
+  const { preferiti, alterna: alternaPreferito, togli: togliPreferito, tieniSolo } = usePreferiti();
   const meteoCaricatoIl = useRef(0);
   const mappaRef = useRef(null);
+  const markerRef = useRef(new Map()); // id spiaggia -> marker di Leaflet
+  const pulsantePreferitiRef = useRef(null);
 
   const caricaMeteo = useCallback(async () => {
     try {
@@ -67,13 +85,17 @@ export default function App() {
   useEffect(() => {
     let attivo = true;
     elencoSpiagge()
-      .then((dati) => attivo && setBeaches(Array.isArray(dati) ? dati : []))
+      .then((dati) => {
+        if (!attivo || !Array.isArray(dati)) return;
+        setBeaches(dati);
+        tieniSolo(dati.map((b) => b._id)); // via dai preferiti le spiagge che non esistono più
+      })
       .catch((errore) => attivo && setErroreElenco(messaggioErrore(errore)));
     caricaMeteo();
     return () => {
       attivo = false;
     };
-  }, [caricaMeteo]);
+  }, [caricaMeteo, tieniSolo]);
 
   // Tornando sulla scheda dopo un po', aggiorna il meteo.
   useEffect(() => {
@@ -93,11 +115,15 @@ export default function App() {
   };
   const sostituisci = (aggiornata) =>
     setBeaches((attuali) => attuali.map((b) => (b._id === aggiornata._id ? { ...b, ...aggiornata } : b)));
-  const rimuovi = (id) => setBeaches((attuali) => attuali.filter((b) => b._id !== id));
+  const rimuovi = (id) => {
+    setBeaches((attuali) => attuali.filter((b) => b._id !== id));
+    togliPreferito(id);
+  };
 
   // "Dettagli" nella card: chiude il popup e apre la scheda.
   const apriDettagli = useCallback((id) => {
     if (mappaRef.current) mappaRef.current.closePopup();
+    setPannelloPreferiti(false);
     setDettaglioId(id);
   }, []);
   const chiudiDettagli = useCallback(() => {
@@ -106,10 +132,63 @@ export default function App() {
   }, []);
   const spiaggiaAperta = dettaglioId ? beaches.find((b) => b._id === dettaglioId) : null;
 
+  // Pulsante "Preferiti": apre o chiude l'elenco (e chiude la scheda di dettaglio, che starebbe sopra).
+  const alternaPannello = () => {
+    setDettaglioId(null);
+    setPannelloPreferiti((aperto) => !aperto);
+  };
+  const chiudiPannello = useCallback(() => setPannelloPreferiti(false), []);
+
+  // Scelta una spiaggia dall'elenco: la mappa si sposta lì e si apre la sua card.
+  const mostraSuMappa = useCallback((id) => {
+    setPannelloPreferiti(false);
+    setDettaglioId(null);
+    const mappa = mappaRef.current;
+    const marker = markerRef.current.get(id);
+    if (!mappa || !marker) return;
+    const zoom = Math.max(mappa.getZoom(), ZOOM_SPIAGGIA);
+    mappa.closePopup();
+    if (menoMovimento()) {
+      mappa.setView(marker.getLatLng(), zoom, { animate: false });
+      marker.openPopup();
+      return;
+    }
+    mappa.once('moveend', () => marker.openPopup());
+    mappa.flyTo(marker.getLatLng(), zoom, { duration: 0.8 });
+  }, []);
+
+  const spiaggePreferite = beaches.filter((b) => preferiti.includes(b._id));
+
+  // react-leaflet imposta il titolo del marker solo alla creazione: quando arriva il meteo o cambia
+  // un preferito lo aggiorniamo noi (anche nelle opzioni, che Leaflet riusa se cambia l'icona).
+  useEffect(() => {
+    for (const beach of beaches) {
+      const marker = markerRef.current.get(beach._id);
+      if (!marker) continue;
+      const titolo = titoloMarker(beach, statoDi(meteo[beach._id]), preferiti.includes(beach._id));
+      marker.options.title = titolo;
+      const elemento = marker.getElement();
+      if (elemento && elemento.title !== titolo) elemento.title = titolo;
+    }
+  }, [beaches, meteo, preferiti]);
+
   return (
     <div className="pagina">
       <header className="intestazione">
         <h1>Beach Spotter</h1>
+        <button
+          ref={pulsantePreferitiRef}
+          type="button"
+          className="pulsante-preferiti"
+          aria-expanded={pannelloPreferiti}
+          aria-controls="pannello-preferiti"
+          aria-label={`Preferiti (${spiaggePreferite.length})`}
+          onClick={alternaPannello}
+        >
+          <IconaStella piena dimensione={20} />
+          <span className="etichetta-preferiti">Preferiti</span>
+          <span className="conteggio-preferiti">{spiaggePreferite.length}</span>
+        </button>
       </header>
       {erroreElenco && (
         <p className="banner-errore" role="alert">
@@ -129,13 +208,18 @@ export default function App() {
           />
           {beaches.map((beach) => {
             const dati = meteo[beach._id];
-            const stato = valutaSpiaggia(dati && !dati.errore ? dati.meteo : null);
+            const stato = statoDi(dati);
+            const preferita = preferiti.includes(beach._id);
             return (
               <Marker
                 key={beach._id}
+                ref={(m) => {
+                  if (m) markerRef.current.set(beach._id, m);
+                  else markerRef.current.delete(beach._id);
+                }}
                 position={[beach.latitude, beach.longitude]}
-                icon={iconaMarker(stato.livello)}
-                title={`${beach.name}: ${stato.etichetta}`}
+                icon={iconaMarker(stato.livello, preferita)}
+                title={titoloMarker(beach, stato, preferita)}
                 bubblingMouseEvents={false}
                 eventHandlers={EVENTI_MARKER}
               >
@@ -152,6 +236,8 @@ export default function App() {
                     onModificata={sostituisci}
                     onRimossa={rimuovi}
                     onDettagli={apriDettagli}
+                    preferita={preferita}
+                    onAlternaPreferito={alternaPreferito}
                   />
                 </Popup>
               </Marker>
@@ -161,9 +247,25 @@ export default function App() {
           <AdattaPopup />
         </MapContainer>
         <SuggerimentoMappa />
+        {pannelloPreferiti && (
+          <ElencoPreferiti
+            spiagge={spiaggePreferite}
+            meteo={meteo}
+            onScegli={mostraSuMappa}
+            onTogli={togliPreferito}
+            onChiudi={chiudiPannello}
+            pulsanteApertura={pulsantePreferitiRef}
+          />
+        )}
       </div>
       {spiaggiaAperta && (
-        <SchedaDettaglio beach={spiaggiaAperta} datiMeteo={meteo[spiaggiaAperta._id]} onChiudi={chiudiDettagli} />
+        <SchedaDettaglio
+          beach={spiaggiaAperta}
+          datiMeteo={meteo[spiaggiaAperta._id]}
+          onChiudi={chiudiDettagli}
+          preferita={preferiti.includes(spiaggiaAperta._id)}
+          onAlternaPreferito={alternaPreferito}
+        />
       )}
     </div>
   );

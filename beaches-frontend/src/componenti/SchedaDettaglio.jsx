@@ -8,6 +8,7 @@ import { iconaMeteo } from '../logica/iconeMeteo';
 import { previsioniSpiaggia, messaggioErrore } from '../api';
 import { IconaStato, FrecciaVento } from './Icone';
 import { FasciaStato } from './CardSpiaggia';
+import PulsantePreferito from './PulsantePreferito';
 
 const gradi = (t) => (typeof t === 'number' ? `${Math.round(t)}°` : '–');
 const kmh = (v) => (typeof v === 'number' ? Math.round(v) : '–');
@@ -205,7 +206,7 @@ function Previsioni({ beachId }) {
   );
 }
 
-export default function SchedaDettaglio({ beach, datiMeteo, onChiudi }) {
+export default function SchedaDettaglio({ beach, datiMeteo, onChiudi, preferita = false, onAlternaPreferito }) {
   const chiudiRef = useRef(null);
   const stato = valutaSpiaggia(datiMeteo && !datiMeteo.errore ? datiMeteo.meteo : null);
 
@@ -229,7 +230,12 @@ export default function SchedaDettaglio({ beach, datiMeteo, onChiudi }) {
       </div>
       <div className="card-corpo scheda-corpo">
         <header className="card-intestazione">
-          <h2 id="titolo-scheda">{beach.name}</h2>
+          <div className="riga-titolo">
+            <h2 id="titolo-scheda">{beach.name}</h2>
+            {onAlternaPreferito && (
+              <PulsantePreferito nome={beach.name} preferita={preferita} onAlterna={() => onAlternaPreferito(beach._id)} />
+            )}
+          </div>
           <p className="testo-secondario">{beach.location}</p>
           {beach.bandiera_blu && (
             <span className="badge-blu">

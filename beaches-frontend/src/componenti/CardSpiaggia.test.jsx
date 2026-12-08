@@ -132,3 +132,17 @@ test('Modifica senza password: messaggio e nessuna richiesta', () => {
   expect(screen.getByRole('alert')).toHaveTextContent('Inserisci la password per salvare.');
   expect(axios.patch).not.toHaveBeenCalled();
 });
+
+test('stellina accanto al nome: aggiunge o toglie dai preferiti', () => {
+  const onAlternaPreferito = vi.fn();
+  const { rerender } = mostra(METEO_BELLO, SPIAGGIA, { onAlternaPreferito });
+  const stella = screen.getByRole('button', { name: 'Aggiungi «Cala Rossa» ai preferiti' });
+  expect(stella.closest('.riga-titolo')).toHaveTextContent('Cala Rossa');
+  fireEvent.click(stella);
+  expect(onAlternaPreferito).toHaveBeenCalledWith(SPIAGGIA._id);
+
+  rerender(
+    <CardSpiaggia beach={SPIAGGIA} datiMeteo={METEO_BELLO} onModificata={vi.fn()} onRimossa={vi.fn()} preferita onAlternaPreferito={onAlternaPreferito} />
+  );
+  expect(screen.getByRole('button', { name: 'Togli «Cala Rossa» dai preferiti' })).toHaveClass('attivo');
+});
