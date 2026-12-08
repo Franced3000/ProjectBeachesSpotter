@@ -1,71 +1,104 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { vi, test, expect, beforeEach } from 'vitest';
 import axios from 'axios';
-import App, { MeteoSpiaggia } from './App';
+import App from './App';
+import { suMappaVuota, doppioClicDaMouse } from './componenti/AggiuntaSpiaggia';
 
 // Simula axios: i test non dipendono dal backend acceso.
 vi.mock('axios');
+
+const SPIAGGIA = { _id: 'aaaaaaaaaaaaaaaaaaaaaaaa', name: 'Cala Test', location: 'Testopoli', bandiera_blu: true, latitude: 37.5, longitude: 15.1 };
+
+function rispondi({ spiagge = [SPIAGGIA], meteo = [] } = {}) {
+  axios.get.mockImplementation(async (url) => {
+    if (url === '/api/beaches') return { data: spiagge };
+    if (url === '/api/beaches/meteo') return { data: { risultati: meteo } };
+    throw new Error(`URL inatteso ${url}`);
+  });
+}
 
 beforeEach(() => {
   vi.resetAllMocks();
 });
 
-test("mostra il titolo e carica le spiagge dall'API", async () => {
-  axios.get.mockResolvedValue({ data: [] });
-
+test("all'avvio: una richiesta per l'elenco e UNA per il meteo di tutte le spiagge", async () => {
+  rispondi();
   render(<App />);
 
   expect(screen.getByRole('heading', { name: /beach spotter/i })).toBeInTheDocument();
   await waitFor(() => expect(axios.get).toHaveBeenCalledWith('/api/beaches'));
-  // All'avvio si carica solo l'elenco: nessuna richiesta di meteo.
-  expect(axios.get).toHaveBeenCalledTimes(1);
+  expect(axios.get).toHaveBeenCalledWith('/api/beaches/meteo');
+  expect(axios.get).toHaveBeenCalledTimes(2);
 });
 
-test('mostra meteo, vento e temperatura (anche 0 °C)', async () => {
-  axios.get.mockResolvedValue({
-    data: {
-      origine: 'openweather',
-      aggiornatoIl: '2026-12-08T10:00:00Z',
-      meteo: {
-        descrizione: 'cielo sereno',
-        temperatura: 0,
-        percepita: -2.5,
-        umidita: 60,
-        vento: { velocitaKmh: 18, direzione: 'SO', descrizione: 'brezza tesa', beaufort: 3, raffiche: 28.8 },
+test('il marker prende il colore e il simbolo dello stato', async () => {
+  rispondi({
+    meteo: [
+      {
+        spiaggiaId: SPIAGGIA._id,
+        origine: 'cache',
+        aggiornatoIl: new Date().toISOString(),
+        meteo: { codice: 500, temperatura: 18, vento: { beaufort: 3 } },
       },
-    },
+    ],
   });
+  const { container } = render(<App />);
 
-  render(<MeteoSpiaggia id="aaaaaaaaaaaaaaaaaaaaaaaa" />);
-
-  expect(await screen.findByText(/cielo sereno/)).toBeInTheDocument();
-  expect(screen.getByText(/0\.0 °C/)).toBeInTheDocument();
-  expect(screen.getByText(/18 km\/h da SO – brezza tesa \(Beaufort 3\), raffiche fino a 28\.8 km\/h/)).toBeInTheDocument();
-  expect(axios.get).toHaveBeenCalledWith('/api/beaches/aaaaaaaaaaaaaaaaaaaaaaaa/meteo');
+  await waitFor(() => expect(container.querySelector('.marker-sconsigliata')).not.toBeNull());
+  const marker = container.querySelector('.marker-sconsigliata');
+  expect(marker.textContent).toContain('✕'); // non solo colore: anche un simbolo
+  expect(marker.getAttribute('title')).toBe('Cala Test: Sconsigliata oggi');
 });
 
-test("con OpenWeather in errore mostra il dato vecchio e l'avviso", async () => {
-  axios.get.mockResolvedValue({
-    data: {
-      origine: 'cache-vecchia',
-      aggiornatoIl: '2026-12-08T09:00:00Z',
-      avviso: 'Raggiunto il limite di richieste al servizio meteo. Riprova tra qualche minuto.',
-      meteo: { descrizione: 'nubi sparse', temperatura: 14, vento: null },
-    },
-  });
-
-  render(<MeteoSpiaggia id="bbbbbbbbbbbbbbbbbbbbbbbb" />);
-
-  expect(await screen.findByText(/Raggiunto il limite di richieste/)).toBeInTheDocument();
-  expect(screen.getByText(/nubi sparse/)).toBeInTheDocument();
+test('suggerimento sulla mappa per il doppio clic', async () => {
+  rispondi();
+  render(<App />);
+  expect(screen.getByText('Doppio clic per aggiungere una spiaggia')).toBeInTheDocument();
 });
 
-test('mostra un messaggio chiaro se il meteo non è disponibile', async () => {
-  axios.get.mockRejectedValue({
-    response: { status: 502, data: { codice: 'METEO_CHIAVE_NON_VALIDA', errore: 'Il servizio meteo rifiuta la chiave.' } },
-  });
+test('doppio clic sulla mappa vuota apre il modulo di una nuova spiaggia (anche in StrictMode)', async () => {
+  rispondi({ spiagge: [] });
+  // StrictMode come in main.jsx: in sviluppo React monta gli effetti due volte.
+  const { container } = render(
+    <StrictMode>
+      <App />
+    </StrictMode>
+  );
+  await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(2));
 
-  render(<MeteoSpiaggia id="cccccccccccccccccccccccc" />);
+  const pannelloMappa = container.querySelector('.leaflet-container');
+  fireEvent.dblClick(pannelloMappa, { clientX: 50, clientY: 50 });
 
-  expect(await screen.findByText('Il servizio meteo rifiuta la chiave.')).toBeInTheDocument();
+  expect(await screen.findByText('Nuova spiaggia')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Aggiungi spiaggia' })).toBeInTheDocument();
+});
+
+test('doppio clic su un marker esistente NON crea un segnaposto', async () => {
+  rispondi();
+  const { container } = render(<App />);
+  await waitFor(() => expect(container.querySelector('.marker-stato')).not.toBeNull());
+
+  fireEvent.dblClick(container.querySelector('.marker-stato'));
+  fireEvent.click(container.querySelector('.marker-stato'));
+
+  await new Promise((r) => setTimeout(r, 50));
+  expect(screen.queryByText('Nuova spiaggia')).toBeNull();
+});
+
+test('riconosce gli elementi sopra la mappa e il doppio tocco', () => {
+  const marker = document.createElement('div');
+  marker.className = 'leaflet-marker-icon';
+  const dentro = document.createElement('span');
+  marker.appendChild(dentro);
+  const popup = document.createElement('div');
+  popup.className = 'leaflet-popup';
+  expect(suMappaVuota(dentro)).toBe(false);
+  expect(suMappaVuota(popup)).toBe(false);
+  expect(suMappaVuota(document.createElement('div'))).toBe(true);
+
+  expect(doppioClicDaMouse({ pointerType: 'mouse' })).toBe(true);
+  expect(doppioClicDaMouse({})).toBe(true);
+  expect(doppioClicDaMouse({ pointerType: 'touch' })).toBe(false);
+  expect(doppioClicDaMouse({ sourceCapabilities: { firesTouchEvents: true } })).toBe(false);
 });

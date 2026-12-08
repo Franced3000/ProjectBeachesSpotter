@@ -5,9 +5,6 @@ import axios from 'axios';
 // In sviluppo "/api" viene inoltrato dal proxy di Vite a http://localhost:3001 (vedi vite.config.js).
 const API_URL = import.meta.env.VITE_API_URL || '/api';
 
-// Il meteo di una spiaggia viene riusato per 5 minuti nel browser (il backend ha già una cache di 10).
-const DURATA_CACHE_METEO_MS = 5 * 60 * 1000;
-const cacheMeteo = new Map(); // id -> { dati, ottenutoIl }
 const richiesteInCorso = new Map(); // chiave -> Promise
 
 // Se la stessa richiesta è già partita (es. doppio montaggio di React in sviluppo), riusa quella.
@@ -18,33 +15,33 @@ function unaSolaVolta(chiave, crea) {
   return promessa;
 }
 
+const conPassword = (password) => ({ headers: { Authorization: `Bearer ${password}` } });
+const percorsoSpiaggia = (id) => `${API_URL}/beaches/${encodeURIComponent(id)}`;
+
 export function elencoSpiagge() {
   return unaSolaVolta('elenco', async () => (await axios.get(`${API_URL}/beaches`)).data);
 }
 
-export function meteoSpiaggia(id) {
-  const voce = cacheMeteo.get(id);
-  if (voce && Date.now() - voce.ottenutoIl < DURATA_CACHE_METEO_MS) return Promise.resolve(voce.dati);
-  return unaSolaVolta(`meteo:${id}`, async () => {
-    const dati = (await axios.get(`${API_URL}/beaches/${encodeURIComponent(id)}/meteo`)).data;
-    // Un dato "vecchio" (OpenWeather in errore) non viene trattenuto: alla prossima apertura si riprova.
-    if (dati.origine !== 'cache-vecchia') cacheMeteo.set(id, { dati, ottenutoIl: Date.now() });
-    return dati;
+// Meteo attuale di tutte le spiagge in una sola richiesta.
+// Restituisce un oggetto { [idSpiaggia]: risultato } dove risultato è
+// { meteo, origine, aggiornatoIl, avviso? } oppure { codice, errore }.
+export function meteoTutte() {
+  return unaSolaVolta('meteo-tutte', async () => {
+    const { risultati } = (await axios.get(`${API_URL}/beaches/meteo`)).data;
+    return Object.fromEntries((risultati || []).map((r) => [r.spiaggiaId, r]));
   });
 }
 
 export async function aggiungiSpiaggia(spiaggia, password) {
-  const risposta = await axios.post(`${API_URL}/beaches`, spiaggia, {
-    headers: { Authorization: `Bearer ${password}` },
-  });
-  return risposta.data;
+  return (await axios.post(`${API_URL}/beaches`, spiaggia, conPassword(password))).data;
+}
+
+export async function modificaSpiaggia(id, modifiche, password) {
+  return (await axios.patch(percorsoSpiaggia(id), modifiche, conPassword(password))).data;
 }
 
 export async function cancellaSpiaggia(id, password) {
-  await axios.delete(`${API_URL}/beaches/${encodeURIComponent(id)}`, {
-    headers: { Authorization: `Bearer ${password}` },
-  });
-  cacheMeteo.delete(id);
+  await axios.delete(percorsoSpiaggia(id), conPassword(password));
 }
 
 // Password per le modifiche: ricordata solo fino alla chiusura della scheda (sessionStorage).

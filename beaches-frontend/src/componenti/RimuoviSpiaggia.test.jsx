@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { vi, test, expect, beforeEach } from 'vitest';
 import axios from 'axios';
-import { RimuoviSpiaggia } from './App';
+import RimuoviSpiaggia from './RimuoviSpiaggia';
 
 vi.mock('axios');
 

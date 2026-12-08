@@ -1,282 +1,135 @@
-import React, { useEffect, useState } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from 'react-leaflet';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-import {
-  elencoSpiagge,
-  meteoSpiaggia,
-  aggiungiSpiaggia,
-  cancellaSpiaggia,
-  messaggioErrore,
-  passwordRicordata,
-  ricordaPassword,
-  dimenticaPassword,
-} from './api';
+import { elencoSpiagge, meteoTutte, aggiungiSpiaggia, messaggioErrore } from './api';
+import { valutaSpiaggia } from './logica/valutaSpiaggia';
+import { iconaMarker } from './componenti/iconaMarker';
+import CardSpiaggia from './componenti/CardSpiaggia';
+import AggiuntaSpiaggia from './componenti/AggiuntaSpiaggia';
 import './index.css';
 
-// Fix marker icon issue with Leaflet
+// Icona predefinita di Leaflet (usata per il segnaposto di una nuova spiaggia).
 delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: markerIcon2x,
-  iconUrl: markerIcon,
-  shadowUrl: markerShadow,
-});
+L.Icon.Default.mergeOptions({ iconRetinaUrl: markerIcon2x, iconUrl: markerIcon, shadowUrl: markerShadow });
 
-const formattaGradi = (t) => (typeof t === 'number' ? `${t.toFixed(1)} °C` : 'n.d.');
-const formattaOra = (iso) =>
-  iso ? new Date(iso).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '';
+// Il meteo viene ricaricato tornando sulla scheda solo se ha più di 10 minuti (come la cache del backend).
+const RICARICA_METEO_DOPO_MS = 10 * 60 * 1000;
 
-// Meteo di una spiaggia. Il componente viene montato solo quando il popup è aperto,
-// quindi il meteo si chiede solo per le spiagge che l'utente guarda davvero.
-export function MeteoSpiaggia({ id }) {
-  const [stato, setStato] = useState({ caricamento: true });
+// Telefono/tablet senza mouse: si aggiunge con la pressione lunga invece del doppio clic.
+function soloTouch() {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(any-pointer: fine)').matches;
+}
 
-  useEffect(() => {
-    let attivo = true;
-    meteoSpiaggia(id)
-      .then((dati) => attivo && setStato({ dati }))
-      .catch((errore) => attivo && setStato({ errore: messaggioErrore(errore) }));
-    return () => {
-      attivo = false;
-    };
-  }, [id]);
-
-  if (stato.caricamento) return <p className="meteo-info">Caricamento meteo…</p>;
-  if (stato.errore) return <p className="meteo-errore">{stato.errore}</p>;
-
-  const { meteo, aggiornatoIl, avviso } = stato.dati;
-  const vento = meteo.vento;
+export function SuggerimentoMappa() {
+  const [touch] = useState(soloTouch);
   return (
-    <div className="meteo">
-      {avviso && (
-        <p className="meteo-avviso">
-          {avviso} Mostro i dati delle {formattaOra(aggiornatoIl)}.
-        </p>
-      )}
-      <p>
-        <strong>Meteo:</strong> {meteo.descrizione || 'n.d.'}
-      </p>
-      <p>
-        <strong>Temperatura:</strong> {formattaGradi(meteo.temperatura)}
-        {typeof meteo.percepita === 'number' && ` (percepita ${formattaGradi(meteo.percepita)})`}
-      </p>
-      {vento && (
-        <p>
-          <strong>Vento:</strong> {vento.velocitaKmh} km/h{vento.direzione && ` da ${vento.direzione}`} –{' '}
-          {vento.descrizione} (Beaufort {vento.beaufort})
-          {typeof vento.raffiche === 'number' && `, raffiche fino a ${vento.raffiche} km/h`}
-        </p>
-      )}
-      {typeof meteo.umidita === 'number' && (
-        <p>
-          <strong>Umidità:</strong> {meteo.umidita}%
-        </p>
-      )}
-      {!avviso && <p className="meteo-info">Aggiornato alle {formattaOra(aggiornatoIl)}</p>}
-    </div>
+    <p className="suggerimento-mappa">
+      {touch ? 'Tieni premuto sulla mappa per aggiungere una spiaggia' : 'Doppio clic per aggiungere una spiaggia'}
+    </p>
   );
 }
 
-function AddMarker({ onAdd }) {
-  const [position, setPosition] = useState(null);
+// Un clic o doppio clic su un marker non deve arrivare alla mappa (niente segnaposto, niente zoom).
+const fermaPropagazione = (e) => L.DomEvent.stopPropagation(e);
+const EVENTI_MARKER = { click: fermaPropagazione, dblclick: fermaPropagazione };
 
-  useMapEvents({
-    click(e) {
-      const { lat, lng } = e.latlng;
-      setPosition({ latitude: lat, longitude: lng });
-    },
-  });
-
-  if (position === null) return null;
-  return (
-    <Marker position={[position.latitude, position.longitude]}>
-      <Popup>
-        <AddBeachForm
-          position={position}
-          onAdd={async (dati, password) => {
-            await onAdd(dati, password);
-            setPosition(null); // spiaggia salvata: il marker temporaneo sparisce
-          }}
-        />
-      </Popup>
-    </Marker>
-  );
-}
-
-function AddBeachForm({ onAdd, position }) {
-  const [name, setName] = useState('');
-  const [location, setLocation] = useState('');
-  const [bandieraBlu, setBandieraBlu] = useState(false);
-  const [password, setPassword] = useState(passwordRicordata);
-  const [errore, setErrore] = useState('');
-  const [invio, setInvio] = useState(false);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!name.trim() || !location.trim()) {
-      setErrore('Inserisci il nome della spiaggia e la località.');
-      return;
-    }
-    setErrore('');
-    setInvio(true);
-    try {
-      await onAdd({ ...position, name, location, bandiera_blu: bandieraBlu }, password);
-      ricordaPassword(password);
-    } catch (err) {
-      if (err.response && err.response.status === 401) dimenticaPassword();
-      setErrore(messaggioErrore(err));
-      setInvio(false);
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit}>
-      <label>
-        Nome della Spiaggia:
-        <input type="text" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <label>
-        Località:
-        <input type="text" maxLength={100} value={location} onChange={(e) => setLocation(e.target.value)} />
-      </label>
-      <label id="bandiera_blu">
-        Bandiera Blu
-        <input type="checkbox" checked={bandieraBlu} onChange={(e) => setBandieraBlu(e.target.checked)} />
-      </label>
-      <label>
-        Password:
-        <input
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-      </label>
-      {errore && <p className="meteo-errore">{errore}</p>}
-      <button type="submit" disabled={invio}>
-        {invio ? 'Salvataggio…' : 'Aggiungi Spiaggia'}
-      </button>
-    </form>
-  );
-}
-
-// Pulsante "Rimuovi" con conferma dentro il popup (niente finestre di dialogo del browser).
-export function RimuoviSpiaggia({ beach, onRimossa }) {
-  const [conferma, setConferma] = useState(false);
-  const [password, setPassword] = useState(passwordRicordata);
-  const [errore, setErrore] = useState('');
-  const [invio, setInvio] = useState(false);
-
-  if (!conferma) {
-    return (
-      <button type="button" className="pulsante-secondario" onClick={() => setConferma(true)}>
-        Rimuovi
-      </button>
-    );
-  }
-
-  const annulla = () => {
-    setConferma(false);
-    setErrore('');
-  };
-
-  const rimuovi = async (e) => {
-    e.preventDefault();
-    setErrore('');
-    setInvio(true);
-    try {
-      await cancellaSpiaggia(beach._id, password);
-      ricordaPassword(password);
-      onRimossa(beach._id); // il marker sparisce e con lui il popup
-    } catch (err) {
-      if (err.response && err.response.status === 401) dimenticaPassword();
-      // Già cancellata (es. da un'altra scheda): la si toglie comunque dalla mappa.
-      if (err.response && err.response.status === 404) return onRimossa(beach._id);
-      setErrore(messaggioErrore(err));
-      setInvio(false);
-    }
-  };
-
-  return (
-    <form className="conferma-rimozione" onSubmit={rimuovi}>
-      <p>
-        Rimuovere <strong>«{beach.name}»</strong>? L&apos;operazione non si può annullare.
-      </p>
-      <label>
-        Password:
-        <input
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-      </label>
-      {errore && <p className="meteo-errore">{errore}</p>}
-      <div className="pulsanti">
-        <button type="submit" className="pulsante-pericolo" disabled={invio || !password}>
-          {invio ? 'Rimozione…' : 'Sì, rimuovi'}
-        </button>
-        <button type="button" className="pulsante-secondario" onClick={annulla} disabled={invio}>
-          Annulla
-        </button>
-      </div>
-    </form>
-  );
-}
-
-function App() {
+export default function App() {
   const [beaches, setBeaches] = useState([]);
+  const [meteo, setMeteo] = useState({}); // id spiaggia -> risultato del backend
   const [erroreElenco, setErroreElenco] = useState('');
+  const [erroreMeteo, setErroreMeteo] = useState('');
+  const meteoCaricatoIl = useRef(0);
 
-  // Elenco caricato una sola volta all'avvio: nessuna richiesta quando si sposta o si zooma la mappa.
+  const caricaMeteo = useCallback(async () => {
+    try {
+      setMeteo(await meteoTutte());
+      setErroreMeteo('');
+      meteoCaricatoIl.current = Date.now();
+    } catch (errore) {
+      setErroreMeteo(messaggioErrore(errore));
+    }
+  }, []);
+
+  // All'avvio: elenco e meteo (una richiesta ciascuno). Spostare o zoomare la mappa non fa richieste.
   useEffect(() => {
     let attivo = true;
     elencoSpiagge()
       .then((dati) => attivo && setBeaches(Array.isArray(dati) ? dati : []))
       .catch((errore) => attivo && setErroreElenco(messaggioErrore(errore)));
+    caricaMeteo();
     return () => {
       attivo = false;
     };
-  }, []);
+  }, [caricaMeteo]);
 
-  const handleAddBeach = async (beach, password) => {
-    const nuova = await aggiungiSpiaggia(beach, password);
+  // Tornando sulla scheda dopo un po', aggiorna il meteo.
+  useEffect(() => {
+    const quandoVisibile = () => {
+      if (document.visibilityState === 'visible' && Date.now() - meteoCaricatoIl.current > RICARICA_METEO_DOPO_MS) {
+        caricaMeteo();
+      }
+    };
+    document.addEventListener('visibilitychange', quandoVisibile);
+    return () => document.removeEventListener('visibilitychange', quandoVisibile);
+  }, [caricaMeteo]);
+
+  const aggiungi = async (spiaggia, password) => {
+    const nuova = await aggiungiSpiaggia(spiaggia, password);
     setBeaches((attuali) => [...attuali, nuova]);
+    caricaMeteo(); // per colorare subito anche il nuovo marker
   };
-
-  const handleRemoveBeach = (id) => {
-    setBeaches((attuali) => attuali.filter((b) => b._id !== id));
-  };
+  const sostituisci = (aggiornata) =>
+    setBeaches((attuali) => attuali.map((b) => (b._id === aggiornata._id ? { ...b, ...aggiornata } : b)));
+  const rimuovi = (id) => setBeaches((attuali) => attuali.filter((b) => b._id !== id));
 
   return (
-    <div>
-      <h1>BEACH SPOTTER</h1>
-      {erroreElenco && <p className="banner-errore">{erroreElenco}</p>}
-      <MapContainer center={[37.6, 13.6]} zoom={8} style={{ height: '600px', width: '100%' }}>
-        <TileLayer
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution="&copy; OpenStreetMap contributors"
-        />
-        {beaches.map((beach) => (
-          <Marker key={beach._id} position={[beach.latitude, beach.longitude]}>
-            <Popup>
-              <div>
-                <h2>{beach.name}</h2>
-                <p>Posizione: {beach.location}</p>
-                <p>Bandiera Blu: {beach.bandiera_blu ? 'sì' : 'no'}</p>
-                <MeteoSpiaggia id={beach._id} />
-                <RimuoviSpiaggia beach={beach} onRimossa={handleRemoveBeach} />
-              </div>
-            </Popup>
-          </Marker>
-        ))}
-        <AddMarker onAdd={handleAddBeach} />
-      </MapContainer>
+    <div className="pagina">
+      <header className="intestazione">
+        <h1>Beach Spotter</h1>
+      </header>
+      {erroreElenco && (
+        <p className="banner-errore" role="alert">
+          {erroreElenco}
+        </p>
+      )}
+      {!erroreElenco && erroreMeteo && (
+        <p className="banner-errore" role="alert">
+          Meteo non disponibile: {erroreMeteo}
+        </p>
+      )}
+      <div className="contenitore-mappa">
+        <MapContainer center={[37.6, 13.6]} zoom={8} doubleClickZoom={false} className="mappa">
+          <TileLayer
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution="&copy; OpenStreetMap contributors"
+          />
+          {beaches.map((beach) => {
+            const dati = meteo[beach._id];
+            const stato = valutaSpiaggia(dati && !dati.errore ? dati.meteo : null);
+            return (
+              <Marker
+                key={beach._id}
+                position={[beach.latitude, beach.longitude]}
+                icon={iconaMarker(stato.livello)}
+                title={`${beach.name}: ${stato.etichetta}`}
+                bubblingMouseEvents={false}
+                eventHandlers={EVENTI_MARKER}
+              >
+                <Popup className="popup-card" maxWidth={320} minWidth={260} autoPanPadding={[16, 16]}>
+                  <CardSpiaggia beach={beach} datiMeteo={dati} onModificata={sostituisci} onRimossa={rimuovi} />
+                </Popup>
+              </Marker>
+            );
+          })}
+          <AggiuntaSpiaggia onAggiungi={aggiungi} />
+        </MapContainer>
+        <SuggerimentoMappa />
+      </div>
     </div>
   );
 }
-
-export default App;
