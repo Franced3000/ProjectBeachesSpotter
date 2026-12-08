@@ -1,82 +1,90 @@
 const express = require('express');
-const axios = require('axios');
-const router = express.Router();
-const Beach = require('../models/beach'); 
-const apiKey = process.env.OPEN_WEATHER;
-const classifyWindSpeed =require('../models/scripts/vento.js')
-const kelvinToCelsius = require('../models/scripts/kelvinToC.js')
-module.exports = () => { 
+const Beach = require('../models/beach');
+const { validaSpiaggia, validaId } = require('../middleware/validazione');
+const { limiteMeteo, limiteScrittura } = require('../middleware/limiti');
+const { ErroreMeteo } = require('../services/meteo');
 
-  
+// Campi restituiti al client (niente __v).
+const CAMPI_PUBBLICI = 'name location bandiera_blu latitude longitude';
 
+const nonTrovata = (res) =>
+  res.status(404).json({ codice: 'SPIAGGIA_NON_TROVATA', errore: 'Spiaggia non trovata.' });
 
-  router.get('/', async (req, res) => {
-    try {
-      console.log('Fetching beaches from database...');
-      const beaches = await Beach.find({});
-      console.log('Beaches fetched:', beaches);
-  
-      const beachDataPromises = beaches.map(async (beach) => {
-        try {
-          console.log(`Fetching weather for beach: ${beach.name}`);
-          const weatherResponse = await axios.get(
-            `https://api.openweathermap.org/data/3.0/onecall?lat=${beach.latitude}&lon=${beach.longitude}&exclude=hourly,daily&appid=${apiKey}&lang=it`
-          );
-  
-          const weatherData = weatherResponse.data.current;
-          const weather = weatherData.weather[0].description;
-          const windSpeed = classifyWindSpeed(weatherData.wind_speed);
-          const temperature = kelvinToCelsius(weatherData.temp);
-  
-          return { 
-            ...beach.toObject(), 
-            weather,
-            windSpeed,
-            temperature 
-          };
-        } catch (error) {
-          console.error(`Error fetching weather data for beach ${beach.name}:`, error);
-          // Ritornare la spiaggia senza i dati meteo in caso di errore
-          return { ...beach.toObject(), weather: null, windSpeed: null, temperature: null };
+// Gli errori non previsti passano a next(): li gestisce il gestore centrale in index.js.
+const asincrono = (fn) => (req, res, next) => fn(req, res, next).catch(next);
+
+function creaRouterSpiagge({ servizioMeteo, richiediPassword }) {
+  const router = express.Router();
+  const scrittura = [limiteScrittura, richiediPassword];
+
+  // Elenco delle spiagge: solo database, nessuna chiamata a OpenWeather.
+  router.get(
+    '/',
+    asincrono(async (req, res) => {
+      const spiagge = await Beach.find({}, CAMPI_PUBBLICI).sort({ name: 1 }).lean();
+      res.json(spiagge);
+    })
+  );
+
+  // Meteo attuale di una spiaggia (con cache: vedi services/meteo.js).
+  router.get(
+    '/:id/meteo',
+    limiteMeteo,
+    validaId,
+    asincrono(async (req, res) => {
+      const spiaggia = await Beach.findById(req.params.id, 'latitude longitude').lean();
+      if (!spiaggia) return nonTrovata(res);
+      try {
+        const risultato = await servizioMeteo.ottieniMeteo(spiaggia.latitude, spiaggia.longitude);
+        res.json({ spiaggiaId: req.params.id, ...risultato });
+      } catch (errore) {
+        if (errore instanceof ErroreMeteo) {
+          return res.status(errore.statusHttp).json({ codice: errore.codice, errore: errore.message });
         }
-      });
-  
-      // Attendi il completamento di tutte le promesse
-      const beachData = await Promise.all(beachDataPromises);
-  
-      // Invia i dati delle spiagge insieme ai dati meteo come risposta
-      res.json(beachData);
-    } catch (err) {
-      console.error('Error occurred while fetching beach data:', err);
-      // Gestisci gli errori
-      res.status(500).send(err);
-    }
-  });
-router.post('/', async (req, res) => {
-  try {
-    // Estrai i dati dalla richiesta
-    const { name, location, bandiera_blu, latitude, longitude } = req.body;
+        throw errore;
+      }
+    })
+  );
 
-    // Crea una nuova istanza di Beach utilizzando i dati ricevuti
-    const newBeach = new Beach({
-      name,
-      location,
-      bandiera_blu,
-      latitude,
-      longitude
-    });
+  router.post(
+    '/',
+    ...scrittura,
+    validaSpiaggia(),
+    asincrono(async (req, res) => {
+      const nuova = await Beach.create(req.datiValidati);
+      const { __v, ...pubblica } = nuova.toObject();
+      res.status(201).json(pubblica);
+    })
+  );
 
-    // Salva la nuova spiaggia nel database
-    await newBeach.save();
+  router.patch(
+    '/:id',
+    ...scrittura,
+    validaId,
+    validaSpiaggia({ parziale: true }),
+    asincrono(async (req, res) => {
+      const aggiornata = await Beach.findByIdAndUpdate(req.params.id, req.datiValidati, {
+        new: true,
+        runValidators: true,
+        projection: CAMPI_PUBBLICI,
+      }).lean();
+      if (!aggiornata) return nonTrovata(res);
+      res.json(aggiornata);
+    })
+  );
 
-    // Invia la nuova spiaggia come risposta
-    res.status(201).json(newBeach);
-  } catch (err) {
-    // Gestisci gli errori
-    console.error('Error adding beach:', err);
-    res.status(500).send('Error adding beach');
-  }
-});
+  router.delete(
+    '/:id',
+    ...scrittura,
+    validaId,
+    asincrono(async (req, res) => {
+      const cancellata = await Beach.findByIdAndDelete(req.params.id).lean();
+      if (!cancellata) return nonTrovata(res);
+      res.status(204).end();
+    })
+  );
 
-    return router;
-};
+  return router;
+}
+
+module.exports = { creaRouterSpiagge };

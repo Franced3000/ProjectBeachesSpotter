@@ -1,6 +1,5 @@
 const mongoose = require('mongoose');
 const Beach = require('../beach');
-const axios = require('axios')
 const dotenv = require('dotenv').config();
 const mongoString = process.env.DB_MONGO;
 
