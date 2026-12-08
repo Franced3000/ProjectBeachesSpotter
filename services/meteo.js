@@ -62,6 +62,7 @@ function trasformaAttuale(dati) {
   const condizione = (dati.weather && dati.weather[0]) || {};
   const main = dati.main || {};
   return {
+    codice: numero(condizione.id), // codice OpenWeather: 2xx temporale, 3xx/5xx pioggia, 6xx neve, 800 sereno…
     descrizione: condizione.description || null,
     icona: condizione.icon || null,
     temperatura: numero(main.temp),
@@ -113,6 +114,7 @@ function trasformaPrevisioni(dati) {
 
     giorni.push({
       data,
+      codice: numero(condizione.id),
       descrizione: condizione.description || null,
       icona: condizione.icon || null,
       minima: minime.length ? arrotonda1(Math.min(...minime)) : null,

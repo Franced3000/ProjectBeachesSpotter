@@ -17,7 +17,7 @@ const PREVISIONI = {
     // 9 dicembre, 10:00 locali
     { dt: sec('2026-12-09T09:00:00Z'), main: { temp_min: 14, temp_max: 15 }, weather: [{ description: 'nubi sparse', icon: '03d' }], wind: { speed: 6, deg: 90, gust: 9 }, pop: 0.2 },
     // 9 dicembre, 13:00 locali: il più vicino a mezzogiorno e il più ventoso
-    { dt: sec('2026-12-09T12:00:00Z'), main: { temp_min: 16, temp_max: 17.5 }, weather: [{ description: 'pioggia leggera', icon: '10d' }], wind: { speed: 8, deg: 180, gust: 12 }, pop: 0.65, rain: { '3h': 1.2 } },
+    { dt: sec('2026-12-09T12:00:00Z'), main: { temp_min: 16, temp_max: 17.5 }, weather: [{ id: 500, description: 'pioggia leggera', icon: '10d' }], wind: { speed: 8, deg: 180, gust: 12 }, pop: 0.65, rain: { '3h': 1.2 } },
     // 9 dicembre, 16:00 locali
     { dt: sec('2026-12-09T15:00:00Z'), main: { temp_min: 15, temp_max: 16 }, weather: [{ description: 'pioggia leggera', icon: '10d' }], wind: { speed: 4, deg: 200 }, pop: 0.3, rain: { '3h': 0.4 } },
   ],
@@ -37,6 +37,7 @@ test('le previsioni ogni 3 ore vengono riassunte per giorno locale', () => {
   assert.equal(secondo.massima, 17.5);
   assert.equal(secondo.descrizione, 'pioggia leggera'); // fascia delle 13:00, la più vicina a mezzogiorno
   assert.equal(secondo.icona, '10d');
+  assert.equal(secondo.codice, 500);
   assert.equal(secondo.probabilitaPioggia, 65);
   assert.equal(secondo.pioggiaMm, 1.6);
   assert.deepEqual(secondo.ventoMassimo, {

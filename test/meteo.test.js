@@ -7,7 +7,7 @@ const CHIAVE_FINTA = 'chiave-segreta-di-prova-123';
 const logMuto = { info() {}, warn() {} };
 
 const RISPOSTA_OK = {
-  weather: [{ description: 'cielo sereno', icon: '01d' }],
+  weather: [{ id: 800, description: 'cielo sereno', icon: '01d' }],
   main: { temp: 21.5, feels_like: 21, temp_min: 20, temp_max: 23, humidity: 60 },
   clouds: { all: 0 },
   wind: { speed: 5, deg: 225, gust: 8 },
@@ -51,6 +51,7 @@ test('la seconda richiesta per la stessa zona usa la cache e non chiama OpenWeat
   assert.equal(prima.origine, 'openweather');
   assert.equal(seconda.origine, 'cache');
   assert.equal(seconda.meteo.temperatura, 21.5);
+  assert.equal(seconda.meteo.codice, 800);
   assert.equal(seconda.meteo.vento.direzione, 'SO');
   assert.equal(seconda.meteo.vento.velocitaKmh, 18);
   assert.equal(meteo.statistiche().cacheUsata, 1);

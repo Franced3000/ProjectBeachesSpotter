@@ -3,6 +3,7 @@ const Beach = require('../models/beach');
 const { validaSpiaggia, validaId } = require('../middleware/validazione');
 const { limiteMeteo, limiteScrittura } = require('../middleware/limiti');
 const { ErroreMeteo } = require('../services/meteo');
+const { mappaConLimite } = require('../utils/concorrenza');
 
 // Campi restituiti al client (niente __v).
 const CAMPI_PUBBLICI = 'name location bandiera_blu latitude longitude';
@@ -23,6 +24,27 @@ function creaRouterSpiagge({ servizioMeteo, richiediPassword }) {
     asincrono(async (req, res) => {
       const spiagge = await Beach.find({}, CAMPI_PUBBLICI).sort({ name: 1 }).lean();
       res.json(spiagge);
+    })
+  );
+
+  // Meteo attuale di TUTTE le spiagge in una sola richiesta (per colorare i marker della mappa).
+  // Ogni zona passa dalla cache del servizio meteo: al massimo una chiamata a OpenWeather
+  // per zona ogni 10 minuti, con non più di 4 chiamate in parallelo.
+  router.get(
+    '/meteo',
+    limiteMeteo,
+    asincrono(async (req, res) => {
+      const spiagge = await Beach.find({}, 'latitude longitude').lean();
+      const risultati = await mappaConLimite(spiagge, 4, async (s) => {
+        const spiaggiaId = String(s._id);
+        try {
+          return { spiaggiaId, ...(await servizioMeteo.ottieniMeteo(s.latitude, s.longitude)) };
+        } catch (errore) {
+          if (errore instanceof ErroreMeteo) return { spiaggiaId, codice: errore.codice, errore: errore.message };
+          throw errore;
+        }
+      });
+      res.json({ risultati });
     })
   );
 
