@@ -1,0 +1,36 @@
+{
+  "anno": 2026,
+  "regione": "Sicilia",
+  "fonte": "https://www.bandierablu.org/common/blueflag.asp?anno=2026&tipo=bb",
+  "consultatoIl": "2026-12-08",
+  "noteCoordinate": "Coordinate da OpenStreetMap (Nominatim), controllate sulla mappa. Dove il nome ufficiale indica un tratto di costa (Messina Nord/Sud/Tirreno, lungomari e litorali) la posizione è indicativa.",
+  "spiagge": [
+    { "nomeUfficiale": "Lido Fiori Bertolino", "name": "Lido Fiori Bertolino", "location": "Menfi", "provincia": "AG", "latitude": 37.5678, "longitude": 12.9552 },
+    { "nomeUfficiale": "Porto Palo Cipollazzo", "name": "Porto Palo Cipollazzo", "location": "Menfi", "provincia": "AG", "latitude": 37.574, "longitude": 12.904 },
+
+    { "nomeUfficiale": "Messina Nord", "name": "Messina Nord (Torre Faro)", "location": "Messina", "provincia": "ME", "latitude": 38.2653, "longitude": 15.6455, "posizioneIndicativa": true },
+    { "nomeUfficiale": "Messina Sud", "name": "Messina Sud (Santa Margherita)", "location": "Messina", "provincia": "ME", "latitude": 38.0916, "longitude": 15.5033, "posizioneIndicativa": true },
+    { "nomeUfficiale": "Messina Tirreno", "name": "Messina Tirreno (Mortelle)", "location": "Messina", "provincia": "ME", "latitude": 38.2736, "longitude": 15.6143, "posizioneIndicativa": true },
+    { "nomeUfficiale": "Vulcano Gelso", "name": "Vulcano Gelso", "location": "Lipari", "provincia": "ME", "latitude": 38.37042, "longitude": 14.99833 },
+    { "nomeUfficiale": "Acqua Calda", "name": "Acqua Calda", "location": "Lipari", "provincia": "ME", "latitude": 38.51894, "longitude": 14.94638 },
+    { "nomeUfficiale": "Canneto", "name": "Canneto", "location": "Lipari", "provincia": "ME", "latitude": 38.4906, "longitude": 14.9629 },
+    { "nomeUfficiale": "Vulcano acque termali", "name": "Vulcano Acque Termali", "location": "Lipari", "provincia": "ME", "latitude": 38.41787, "longitude": 14.95942 },
+    { "nomeUfficiale": "Stromboli Ficogrande", "name": "Stromboli Ficogrande", "location": "Lipari", "provincia": "ME", "latitude": 38.80621, "longitude": 15.2381 },
+    { "nomeUfficiale": "Lungomare di Alì Terme", "name": "Lungomare di Alì Terme", "location": "Alì Terme", "provincia": "ME", "latitude": 38.00236, "longitude": 15.42244, "posizioneIndicativa": true },
+    { "nomeUfficiale": "Spiaggia di Nizza di Sicilia", "name": "Spiaggia di Nizza di Sicilia", "location": "Nizza di Sicilia", "provincia": "ME", "latitude": 37.99319, "longitude": 15.41403, "posizioneIndicativa": true },
+    { "nomeUfficiale": "Litorale", "name": "Litorale di Roccalumera", "location": "Roccalumera", "provincia": "ME", "latitude": 37.97662, "longitude": 15.39706, "posizioneIndicativa": true },
+    { "nomeUfficiale": "Litorale", "name": "Litorale di Furci Siculo", "location": "Furci Siculo", "provincia": "ME", "latitude": 37.96124, "longitude": 15.38333, "posizioneIndicativa": true },
+    { "nomeUfficiale": "Lungomare", "name": "Lungomare di Santa Teresa di Riva", "location": "Santa Teresa di Riva", "provincia": "ME", "latitude": 37.94983, "longitude": 15.37316, "posizioneIndicativa": true },
+    { "nomeUfficiale": "Letojanni Centro", "name": "Letojanni Centro", "location": "Letojanni", "provincia": "ME", "latitude": 37.8797, "longitude": 15.3077 },
+    { "nomeUfficiale": "Mazzeo", "name": "Mazzeo", "location": "Taormina", "provincia": "ME", "latitude": 37.8735, "longitude": 15.303 },
+    { "nomeUfficiale": "Lungomare", "name": "Lungomare di Tusa", "location": "Tusa", "provincia": "ME", "latitude": 38.0086, "longitude": 14.2525, "posizioneIndicativa": true },
+
+    { "nomeUfficiale": "Maganuco", "name": "Maganuco", "location": "Modica", "provincia": "RG", "latitude": 36.717454, "longitude": 14.815514 },
+    { "nomeUfficiale": "Marina di Modica", "name": "Marina di Modica", "location": "Modica", "provincia": "RG", "latitude": 36.710997, "longitude": 14.780188 },
+    { "nomeUfficiale": "Santa Maria del Focallo", "name": "Santa Maria del Focallo", "location": "Ispica", "provincia": "RG", "latitude": 36.713578, "longitude": 14.930256 },
+    { "nomeUfficiale": "Pietre Nere", "name": "Pietre Nere", "location": "Pozzallo", "provincia": "RG", "latitude": 36.728854, "longitude": 14.853602 },
+    { "nomeUfficiale": "Raganzino", "name": "Raganzino", "location": "Pozzallo", "provincia": "RG", "latitude": 36.72272, "longitude": 14.836189 },
+    { "nomeUfficiale": "Sampieri - Pisciotto", "name": "Sampieri - Pisciotto", "alias": ["Sampieri", "Pisciotto"], "location": "Scicli", "provincia": "RG", "latitude": 36.720195, "longitude": 14.737612 },
+    { "nomeUfficiale": "Marina di Ragusa", "name": "Marina di Ragusa", "location": "Ragusa", "provincia": "RG", "latitude": 36.7832136, "longitude": 14.550694 }
+  ]
+}

@@ -6,7 +6,7 @@ const { ErroreMeteo } = require('../services/meteo');
 const { mappaConLimite } = require('../utils/concorrenza');
 
 // Campi restituiti al client (niente __v).
-const CAMPI_PUBBLICI = 'name location bandiera_blu latitude longitude';
+const CAMPI_PUBBLICI = 'name location bandiera_blu bandiera_blu_anno latitude longitude';
 
 const nonTrovata = (res) =>
   res.status(404).json({ codice: 'SPIAGGIA_NON_TROVATA', errore: 'Spiaggia non trovata.' });
@@ -87,7 +87,10 @@ function creaRouterSpiagge({ servizioMeteo, richiediPassword }) {
     validaId,
     validaSpiaggia({ parziale: true }),
     asincrono(async (req, res) => {
-      const aggiornata = await Beach.findByIdAndUpdate(req.params.id, req.datiValidati, {
+      // L'anno viene solo dall'elenco ufficiale: togliendo la Bandiera Blu dal modulo si azzera.
+      const modifiche = { ...req.datiValidati };
+      if (modifiche.bandiera_blu === false) modifiche.bandiera_blu_anno = null;
+      const aggiornata = await Beach.findByIdAndUpdate(req.params.id, modifiche, {
         new: true,
         runValidators: true,
         projection: CAMPI_PUBBLICI,
