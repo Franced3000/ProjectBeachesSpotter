@@ -264,8 +264,8 @@ export default function App() {
       <div className="contenitore-mappa">
         <MapContainer center={[37.6, 13.6]} zoom={8} doubleClickZoom={false} className="mappa" ref={mappaRef}>
           <TileLayer
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            attribution="&copy; OpenStreetMap contributors"
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           />
           <GruppoMarker ref={gruppoRef}>
           {spiaggeVisibili.map((beach) => {
